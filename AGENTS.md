@@ -9,8 +9,11 @@ Light is the baseline here (overrides the owner's standing dark-mode rule).
 - 2026-12-23: owner approved WHOLE with moments 1 (pour), 2 (unbroken take), 3 (lens), 5 (touch),
   7 (say something), 10 (wink), plus Freeze, One sun, and sub-pages (so moment 9, seamless
   navigation, is back in). Sound (8) and hands (6) come later. Test phones not named yet.
-- 2026-12-26: owner approved M1 and asked for a GitHub Pages deploy for phone testing.
-- Next: M2. Delete the worker host then unless the owner objects.
+- 2026-12-26: owner approved M1 (committed) and asked for a GitHub Pages deploy for phone testing.
+  The deploy workflow is committed. The GitHub repo `ejaubashi/WHOLE` does not exist yet and cannot
+  be created from here (no `gh` CLI, GitHub MCP server not responding): the owner creates it and
+  sets Pages source to GitHub Actions, then push `main`.
+- Next: push and verify the live site, then M2. Delete the worker host in M2 unless the owner objects.
 
 ## M1 results (this M1 MacBook, Chrome 159, 1440x800 at DPR 2, on battery in Low Power Mode)
 - WebGPU fluid, 102,400 particles, 64^3 grid, main thread: 60.0 fps, p99 under 19 ms, 0 to 0.6%
@@ -25,6 +28,10 @@ Light is the baseline here (overrides the owner's standing dark-mode rule).
   The worker path did not report from Safari; not investigated.
 - Display-P3: three does not set it. Reconfiguring the canvas context after `renderer.init()` works
   (Chrome reports `display-p3`). Shading is not colour-managed for P3 yet. HDR output not tested.
+- Browsers cap the main-thread frame rate at 30 fps to save power: Safari in macOS Low Power Mode,
+  and Chrome when the battery was at 13% (most likely its Energy Saver; not confirmed). The engine
+  measures the cap at start and takes it as its budget. Chrome did not cap the worker in that
+  state. Measure 60 fps targets on mains power.
 - Two copies of the lab open at once (for example Chrome plus the Devin browser tab) share one GPU
   and both drop frames. Measure with one copy open.
 
@@ -39,6 +46,17 @@ Governor notes (`src/core/governor.ts`, `src/engine/createEngine.ts`):
 - The first 90 frames and 30 frames after a resize are ignored. The frame budget comes from the
   measured refresh interval, so a browser cap of 30 fps is accepted instead of fought, and
   120 Hz screens render every second frame.
+
+## Deployment
+- `.github/workflows/deploy.yml`: on push to `main`, three jobs in order: test (typecheck, lint,
+  unit tests), build (`NEXT_PUBLIC_BASE_PATH=/WHOLE`, static export), deploy (GitHub Pages).
+  Actions are pinned to commit SHAs. Playwright smoke tests join the test job in M2.
+- The repo's Pages source must be set to "GitHub Actions" once, in Settings > Pages.
+- Live URL: https://ejaubashi.github.io/WHOLE/ (lab at `/WHOLE/lab/`).
+- The whole site is `noindex` until launch (`src/app/layout.tsx`). Remove that at launch.
+- To check a Pages build locally: `NEXT_PUBLIC_BASE_PATH=/WHOLE npm run build`, then
+  `NEXT_PUBLIC_BASE_PATH=/WHOLE npm run serve` and open http://localhost:4173/WHOLE/.
+- Run status without credentials: https://api.github.com/repos/ejaubashi/WHOLE/actions/runs
 
 ## Working rules (from the owner)
 - Small milestones, each stated as objective, scope, acceptance criteria. Commit after each approved

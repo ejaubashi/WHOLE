@@ -5,6 +5,7 @@ import './globals.css';
 export const metadata: Metadata = {
   title: 'WHOLE',
   description: 'One continuous body of liquid light.',
+  robots: { index: false, follow: false },
 };
 
 export const viewport: Viewport = {
