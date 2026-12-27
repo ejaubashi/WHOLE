@@ -9,6 +9,7 @@ export function Mark() {
 }
 
 const icons = {
+  scenes: <path d="M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z" />,
   expand: <path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6" />,
   shrink: <path d="M4 9h5V4m6 0v5h5m0 6h-5v5m-6 0v-5H4" />,
   diagonal: <path d="M5 19 19 5M6 5h13v13" />,

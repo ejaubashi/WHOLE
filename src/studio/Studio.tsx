@@ -3,7 +3,10 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { neighbour, STUDIES, studyAt, SUN_START } from '@/core/studio';
+import { neighbour, studyAt, SUN_START } from '@/core/studio';
+import { DURATION, STUDIES, timecode } from '@/core/film';
+import { Film } from './Film';
+import { Scenes } from './Scenes';
 import { Icon, Mark } from './Icons';
 import { Stage, type StageStatus } from './Stage';
 
@@ -22,6 +25,10 @@ export function Studio({ children }: { children: ReactNode }) {
   const [replay, setReplay] = useState(0);
   const [status, setStatus] = useState<StageStatus>('loading');
   const [panel, setPanel] = useState<Panel | null>(null);
+  const [cue, setCue] = useState<{ from: number } | null>(null);
+  const [paused, setPaused] = useState(false);
+  const [time, setTime] = useState(0);
+  const play = useRef<HTMLButtonElement>(null);
   const [denied, setDenied] = useState(false);
   const fullscreen = useSyncExternalStore(subscribeFullscreen,
     () => document.fullscreenElement ? 'active' : document.fullscreenEnabled ? 'enabled' : 'off',
@@ -30,11 +37,45 @@ export function Studio({ children }: { children: ReactNode }) {
   const dock = useRef<HTMLDivElement>(null);
   const about = useRef<HTMLDialogElement>(null);
   const word = words[study.path] || study.word;
-  const settings = useMemo(() => ({ study, word, frozen, angle, replay }), [study, word, frozen, angle, replay]);
+  const film = status === 'live' ? cue : null;
+  const settings = useMemo(() => ({
+    study, word, frozen: film ? paused : frozen, angle, replay, cue: film,
+  }), [study, word, frozen, angle, replay, film, paused]);
+
+  function seek(from: number) {
+    setTime(from);
+    setCue({ from });
+    if (from === DURATION) setPaused(true);
+  }
+
+  function playFilm() {
+    setPanel(null);
+    setPaused(false);
+    seek(0);
+  }
+
+  function exitFilm() {
+    setCue(null);
+    requestAnimationFrame(() => play.current?.focus({ preventScroll: true }));
+  }
+
+  useEffect(() => {
+    const hide = () => { if (document.hidden) setPaused(true); };
+    const leave = () => setCue(null);
+    document.addEventListener('visibilitychange', hide);
+    window.addEventListener('popstate', leave);
+    return () => {
+      document.removeEventListener('visibilitychange', hide);
+      window.removeEventListener('popstate', leave);
+    };
+  }, []);
 
   useEffect(() => {
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const syncMotion = () => setFrozen(preference.matches);
+    const syncMotion = () => {
+      setFrozen(preference.matches);
+      if (preference.matches) setPaused(true);
+    };
     syncMotion();
     preference.addEventListener('change', syncMotion);
     return () => {
@@ -74,11 +115,17 @@ export function Studio({ children }: { children: ReactNode }) {
   }
 
   return (
-    <main className="studio">
+    <main className="studio" data-scene={study.word} data-film={film ? 'playing' : undefined}>
       {children}
-      <header className="mast">
+      <header className="mast" hidden={!!film}>
         <Link href="/" className="brand" aria-label="Whole home"><Mark />WHOLE</Link>
+        {status !== 'poster' && (
+          <button ref={play} type="button" className="play-film" disabled={status !== 'live'} onClick={playFilm}>
+            <Icon name="play" size={16} /> Play film <span>{timecode(DURATION)}</span>
+          </button>
+        )}
         <div className="utilities">
+          <Scenes current={study} still={status === 'poster'} />
           <button type="button" className="about-button" onClick={() => about.current?.showModal()}>
             About <Icon name="diagonal" size={16} />
           </button>
@@ -94,14 +141,22 @@ export function Studio({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      <Stage settings={settings} status={status} onStatus={setStatus} />
+      <Stage settings={settings} status={status} onStatus={setStatus} onTime={(seconds) => {
+        setTime(Math.floor(seconds * 10) / 10);
+        if (seconds >= DURATION) setPaused(true);
+      }} />
 
-      <footer className="controls">
+      {film && (
+        <Film time={time} paused={paused} onSeek={seek} onExit={exitFilm}
+          onToggle={() => time >= DURATION ? playFilm() : setPaused(!paused)} />
+      )}
+
+      <footer className="controls" hidden={!!film}>
         {status !== 'poster' ? (
           <>
             <div className="hint" aria-live="polite">
               <Icon name={frozen ? 'pause' : 'drag'} size={19} />
-              {frozen ? 'Motion paused' : 'Drag to sculpt'}
+              {frozen ? 'Motion paused' : study.gesture}
             </div>
             <div className="dock" ref={dock}>
               <div className="tools" role="group" aria-label="Sculpture controls">
@@ -177,9 +232,9 @@ export function Studio({ children }: { children: ReactNode }) {
             <button type="button" className="round" aria-label="Close" onClick={() => about.current?.close()}><Icon name="close" /></button>
           </div>
           <h2 id="about-title">Whole</h2>
-          <p>One body of liquid light, seen through three words. Move between them and the same drop keeps falling, folding and catching the sun.</p>
-          {status === 'poster' ? <p>This browser is showing stills from the three studies.</p> : (
-            <p>Drag the glass or focus it and hold an arrow key. Freeze a fold, move the light across it, or use Aa to put your own word behind the lens.</p>
+          <p>A drop falls over a mountain lake. Follow it through five scenes as it catches the sun, gathers rings and unfolds into petals.</p>
+          {status === 'poster' ? <p>This browser is showing stills from all five scenes.</p> : (
+            <p>Choose a scene or scroll to the next one. Drag the glass or focus it and hold an arrow key. Freeze a fold, move the sun or use Aa to set your own word. Play film takes you through all five scenes in 45 seconds.</p>
           )}
         </article>
       </dialog>

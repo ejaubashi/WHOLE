@@ -11,15 +11,15 @@ export function createLettering() {
     const text = word.toUpperCase();
     ctx.resetTransform();
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.font = 'bold 480px "Helvetica Neue", Arial, sans-serif';
-    ctx.letterSpacing = '-20px';
+    ctx.font = '500 480px "Bodoni Moda", Georgia, serif';
+    ctx.letterSpacing = '6px';
     const m = ctx.measureText(text);
     const width = m.actualBoundingBoxLeft + m.actualBoundingBoxRight + 40;
     const height = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent + 16;
     ctx.scale(canvas.width / width, canvas.height / height);
     ctx.fillStyle = '#fff';
     ctx.fillText(text, m.actualBoundingBoxLeft + 20, m.actualBoundingBoxAscent + 8);
-    return width / height * 0.965;
+    return width / height * 0.95;
   };
 
   return { canvas, draw };

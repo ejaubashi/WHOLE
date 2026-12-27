@@ -1,8 +1,9 @@
 'use client';
 
 import Image from 'next/image';
+import { useRouter } from 'next/navigation';
 import { useEffect, useEffectEvent, useRef, type PointerEvent } from 'react';
-import { POUR_SECONDS, type StudioSettings } from '@/core/studio';
+import { neighbour, POUR_SECONDS, type StudioSettings } from '@/core/studio';
 import type { Engine } from '@/engine/createEngine';
 import { createLettering } from './lettering';
 
@@ -12,6 +13,7 @@ interface Props {
   settings: StudioSettings;
   status: StageStatus;
   onStatus(status: StageStatus): void;
+  onTime?(time: number): void;
 }
 
 const keys = new Map<string, readonly [number, number]>([
@@ -19,9 +21,12 @@ const keys = new Map<string, readonly [number, number]>([
   ['ArrowUp', [0, 0.24]], ['ArrowDown', [0, -0.24]],
 ]);
 
-export function Stage({ settings, status, onStatus }: Props) {
+export function Stage({ settings, status, onStatus, onTime }: Props) {
+  const router = useRouter();
+  const wheel = useRef({ sum: 0, last: 0, lockedUntil: 0 });
   const stage = useRef<HTMLDivElement>(null);
   const engine = useRef<Engine | null>(null);
+  const reportTime = useEffectEvent((seconds: number) => onTime?.(seconds));
   const current = useEffectEvent(() => settings);
 
   useEffect(() => {
@@ -49,7 +54,13 @@ export function Stage({ settings, status, onStatus }: Props) {
     }
 
     async function start(target: HTMLDivElement) {
-      const { createEngine } = await import('@/engine/createEngine');
+      const panorama = new window.Image();
+      panorama.src = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ''}/alpine.webp`;
+      const [{ createEngine }] = await Promise.all([
+        import('@/engine/createEngine'),
+        panorama.decode(),
+        document.fonts.load('500 48px "Bodoni Moda"'),
+      ]);
       if (cancelled) return;
       target.appendChild(canvas);
       const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -71,14 +82,17 @@ export function Stage({ settings, status, onStatus }: Props) {
         },
         studio: {
           settings: current(),
+          panorama,
           lettering: createLettering(),
           onError: fail,
-          onDraw(seconds) {
+          onDraw(seconds, scene) {
             if (cancelled) return;
             if (!canvas.dataset.backend) {
               canvas.dataset.backend = created.info.backend;
               onStatus('live');
             }
+            if (canvas.dataset.study !== scene) canvas.dataset.study = scene;
+            if (current().cue) reportTime(seconds);
             const phase = seconds < POUR_SECONDS ? 'pour' : 'settled';
             if (canvas.dataset.phase !== phase) canvas.dataset.phase = phase;
           },
@@ -102,7 +116,7 @@ export function Stage({ settings, status, onStatus }: Props) {
   }, [settings]);
 
   const poster = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ''}/${settings.study.word.toLowerCase()}`;
-  const interactive = status === 'live' && !settings.frozen;
+  const interactive = status === 'live' && !settings.frozen && !settings.cue;
 
   function point(x: number, y: number, active: boolean) {
     engine.current?.pointer({ x, y, active, epochMs: performance.timeOrigin + performance.now() });
@@ -121,14 +135,36 @@ export function Stage({ settings, status, onStatus }: Props) {
       className="stage"
       data-status={status}
       role="group"
-      aria-label={interactive ? `Liquid sculpture, ${settings.word}. Drag or hold an arrow key to sculpt.` : `Still liquid sculpture, ${status === 'poster' ? settings.study.word : settings.word}.`}
+      aria-label={settings.cue ? 'Whole, a film in five scenes' : interactive
+        ? `Liquid sculpture, ${settings.word}. ${settings.study.gesture} or hold an arrow key.`
+        : `Still liquid sculpture, ${status === 'poster' ? settings.study.word : settings.word}.`}
       tabIndex={interactive ? 0 : undefined}
+      onWheel={(event) => {
+        if (settings.cue || event.ctrlKey || event.metaKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+        const now = performance.now();
+        const gesture = wheel.current;
+        if (now < gesture.lockedUntil) return;
+        if (now - gesture.last > 200) gesture.sum = 0;
+        gesture.last = now;
+        gesture.sum += event.deltaY * (event.deltaMode ? 30 : 1);
+        if (Math.abs(gesture.sum) < 70) return;
+        const next = neighbour(settings.study, gesture.sum > 0 ? 1 : -1);
+        gesture.sum = 0;
+        gesture.lockedUntil = now + 1600;
+        router.push(next.path, { scroll: false });
+      }}
       onPointerDown={(event) => {
         if (!interactive || !event.isPrimary || event.button !== 0) return;
         event.currentTarget.setPointerCapture(event.pointerId);
         drag(event);
       }}
-      onPointerMove={drag}
+      onPointerMove={(event) => {
+        if (interactive && event.pointerType === 'mouse') {
+          engine.current?.look(2 * event.clientX / window.innerWidth - 1, 2 * event.clientY / window.innerHeight - 1);
+        }
+        drag(event);
+      }}
+      onPointerLeave={() => engine.current?.look(0, 0)}
       onLostPointerCapture={release}
       onBlur={release}
       onKeyDown={(event) => {
@@ -145,7 +181,12 @@ export function Stage({ settings, status, onStatus }: Props) {
           <Image className="poster" src={`${poster}.webp`} alt="" loading="eager" fill unoptimized />
         </picture>
       ) : null}
-      {status === 'loading' ? <div aria-hidden="true" className="first-word">{settings.word}</div> : null}
+      {status === 'loading' && (
+        <div aria-hidden="true" className="first-word"
+          style={{ backgroundImage: `url("${process.env.NEXT_PUBLIC_BASE_PATH ?? ''}/alpine.webp")` }}>
+          <span>{settings.word}</span>
+        </div>
+      )}
     </div>
   );
 }

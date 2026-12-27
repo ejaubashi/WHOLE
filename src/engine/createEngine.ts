@@ -5,6 +5,7 @@ import { DEFAULT_GOVERNOR, Governor } from '@/core/governor';
 import type { EngineInfo, EngineOptions, EngineStats, PointerSample } from '@/core/protocol';
 import { pickTier, type BackendKind } from '@/core/quality';
 import { TARGET_MS, framePlan, refreshIntervalMs } from '@/core/refresh';
+import { CENTRE_Y } from '@/core/film';
 import { framing, StudioMotion, type StudioSettings } from '@/core/studio';
 import { createLens } from './lens';
 import { createComposite } from './composite';
@@ -20,8 +21,9 @@ export interface EngineInit {
   options: EngineOptions;
   studio?: {
     settings: StudioSettings;
+    panorama: HTMLImageElement;
     lettering: { canvas: HTMLCanvasElement; draw(word: string): number };
-    onDraw(seconds: number): void;
+    onDraw(seconds: number, scene: string): void;
     onError(error: unknown): void;
   };
 }
@@ -30,6 +32,7 @@ export interface Engine {
   readonly info: EngineInfo;
   resize(width: number, height: number, dpr: number): void;
   pointer(sample: PointerSample): void;
+  look(x: number, y: number): void;
   configure(settings: StudioSettings): void;
   resetStats(): void;
   stats(): EngineStats;
@@ -124,7 +127,12 @@ export async function createEngine(init: EngineInit): Promise<Engine> {
   if (lettering) lettering.flipY = false;
   let drawnWord: string | null = null;
   let letterAspect = 1;
-  const lens = lettering ? createLens(view, fluid, fluid ? tier.bodyRadiusCells * 2 / tier.grid : 0, lettering, surface.texture) : null;
+  const panorama = studio ? new THREE.Texture(studio.panorama) : null;
+  if (panorama) {
+    panorama.flipY = false;
+    panorama.needsUpdate = true;
+  }
+  const lens = lettering && panorama ? createLens(view, fluid, fluid ? tier.bodyRadiusCells * 2 / tier.grid : 0, lettering, surface.texture, panorama) : null;
 
   const quad = (fragmentNode: THREE.Node): THREE.QuadMesh => {
     const material = new THREE.NodeMaterial();
@@ -196,7 +204,7 @@ export async function createEngine(init: EngineInit): Promise<Engine> {
     lastNow = now;
     const dt = Math.min(dtMs, 50) / 1000;
     const paused = motion?.settings.frozen;
-    motion?.advance(Math.min(dtMs, 120) / 1000);
+    motion?.advance((motion.settings.cue ? dtMs : Math.min(dtMs, 120)) / 1000);
     timeS += dt;
     view.time.value = motion?.seconds ?? timeS;
     if (motion && lens && studio && lettering) {
@@ -255,7 +263,7 @@ export async function createEngine(init: EngineInit): Promise<Engine> {
     renderer.setRenderTarget(null);
     compositeQuad.render(renderer);
     first = false;
-    if (motion) studio?.onDraw(motion.seconds);
+    if (motion) studio?.onDraw(motion.seconds, motion.study.word);
     if (paused) return;
 
     if (queue !== null && !resolving) {
@@ -321,13 +329,16 @@ export async function createEngine(init: EngineInit): Promise<Engine> {
       layout();
       governor.pause(RESIZE_PAUSE_FRAMES);
     },
+    look(x, y) {
+      if (!motion?.settings.frozen) motion?.look(x, y);
+    },
     pointer(sample) {
-      if (motion?.settings.frozen) return;
+      if (motion?.settings.frozen || motion?.settings.cue) return;
       if (motion) {
         // Preserve the grab point even when moves arrive faster than frames.
         const { spanX, spanY } = framing(cssWidth, cssHeight);
         const x = sample.x * spanX / 2;
-        const y = sample.y * spanY / 2;
+        const y = (CENTRE_Y - 0.5 + sample.y / 2) * spanY;
         motion.touch(x, y, sample.active);
         if (sample.active) {
           view.pointerOrigin.value.set(x, y, 2);
@@ -339,12 +350,13 @@ export async function createEngine(init: EngineInit): Promise<Engine> {
     },
     configure(settings) {
       if (!motion) return;
-      if (settings.frozen || settings.replay !== motion.settings.replay) {
+      if (settings.cue !== motion.settings.cue) strength = 0;
+      if (settings.frozen || settings.replay !== motion.settings.replay || settings.cue !== motion.settings.cue) {
         active = false;
         lastTouch = null;
         pending = null;
       }
-      if (settings.frozen !== motion.settings.frozen) lastNow = 0;
+      if (settings.frozen !== motion.settings.frozen || settings.cue !== motion.settings.cue) lastNow = 0;
       motion.configure(settings);
       dirty = true;
     },
@@ -374,6 +386,8 @@ export async function createEngine(init: EngineInit): Promise<Engine> {
       ping?.port2.close();
       void renderer.setAnimationLoop(null);
       renderer.onDeviceLost = () => {};
+      lens?.dispose();
+      panorama?.dispose();
       lettering?.dispose();
       surface.dispose();
       fluid?.volume.dispose();

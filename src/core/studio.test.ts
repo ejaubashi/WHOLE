@@ -1,21 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { framing, neighbour, pourAt, POUR_SECONDS, STUDIES, studyAt, StudioMotion, SUN_START } from './studio';
+import { framing, neighbour, pourAt, POUR_SECONDS, studyAt, StudioMotion, SUN_START } from './studio';
+import { CENTRE_Y, STUDIES } from './film';
 
 const initial = { study: STUDIES[0], word: 'Whole', frozen: false, angle: SUN_START, replay: 0 };
 
 describe('studio', () => {
   it('wraps in both directions and identifies deep links', () => {
     expect(studyAt('/light')).toBe(STUDIES[1]);
-    expect(neighbour(studyAt('/touch/'), 1)).toBe(STUDIES[0]);
-    expect(neighbour(studyAt('/'), -1)).toBe(STUDIES[2]);
+    expect(neighbour(studyAt('/bloom/'), 1)).toBe(STUDIES[0]);
+    expect(neighbour(studyAt('/'), -1)).toBe(STUDIES[4]);
   });
 
   it.each([[390, 844], [1920, 1080], [844, 390]])('frames the pour at %i × %i', (width, height) => {
     const { spanX, spanY, wordWidth } = framing(width, height);
     expect(wordWidth).toBeLessThan(spanX);
-    expect(pourAt(0, spanY).head).toBeGreaterThan(spanY / 2);
+    const pushed = framing(width, height, 1.24);
+    expect(pushed.wordWidth * pushed.cameraScale).toBeLessThan(pushed.spanX);
+    expect(pourAt(0, spanY).head).toBeGreaterThan(spanY * CENTRE_Y);
     expect(pourAt(0.6, spanY).head).toBe(0);
-    expect(pourAt(0.6, spanY).tail).toBeGreaterThan(spanY / 2);
+    expect(pourAt(0.6, spanY).tail).toBeGreaterThan(spanY * CENTRE_Y);
     expect(pourAt(POUR_SECONDS, spanY)).toMatchObject({ stream: 0, size: 1, squash: 0, beads: 1 });
   });
 

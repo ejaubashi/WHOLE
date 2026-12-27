@@ -1,10 +1,4 @@
-export const STUDIES = [
-  { path: '/', word: 'Whole' },
-  { path: '/light/', word: 'Light' },
-  { path: '/touch/', word: 'Touch' },
-] as const;
-
-export type Study = (typeof STUDIES)[number];
+import { CENTRE_Y, CUT_SECONDS, DURATION, filmAt, smooth, STUDIES, type Study } from './film';
 
 export function studyAt(path: string) {
   return STUDIES.find((study) => study.path === path || study.path === path + '/') ?? STUDIES[0];
@@ -22,21 +16,21 @@ export interface StudioSettings {
   frozen: boolean;
   angle: number;
   replay: number;
+  // A new cue seeks the film. A null cue returns control to the visitor.
+  cue?: { from: number } | null;
 }
 
 // The same units are used for the orthographic lens and pointer hit testing.
-export function framing(width: number, height: number) {
-  const scale = Math.min(width * 0.54, height * 0.49);
+export function framing(width: number, height: number, zoom = 1) {
+  const scale = Math.min(width * 0.465, height * 0.355);
+  // Pull the camera back on narrow screens so the title survives the move.
+  const cameraScale = 1 + (zoom - 1) * Math.min(1, width / height);
   return {
+    cameraScale,
     spanX: width / scale,
     spanY: height / scale,
-    wordWidth: Math.min(width * (width < height ? 0.94 : 0.84), height * 1.57) / scale,
+    wordWidth: Math.min(width * (width < height ? 0.93 : 0.79), height * 1.57, width * 0.94 / cameraScale) / scale,
   };
-}
-
-function smooth(from: number, to: number, t: number) {
-  const u = Math.max(0, Math.min(1, (t - from) / (to - from)));
-  return u * u * (3 - 2 * u);
 }
 
 export const POUR_SECONDS = 1.85;
@@ -47,7 +41,7 @@ export function pourAt(seconds: number, spanY: number) {
   const impact = 0.42;
   const fall = Math.min(1, seconds / impact);
   const tail = Math.max(0, Math.min(1, (seconds - 1) / 0.44));
-  const top = spanY * 0.5 + 0.25;
+  const top = spanY * CENTRE_Y + 0.16;
   const fill = smooth(impact - 0.09, 1.45, seconds);
   return {
     head: top * (1 - fall * fall),
@@ -61,8 +55,27 @@ export function pourAt(seconds: number, spanY: number) {
 
 export class StudioMotion {
   seconds: number;
-  warm: number;
-  rose: number;
+  study: Study;
+  private crossing = CUT_SECONDS;
+  tilt = -0.29;
+  sunOffset = 0;
+  opening = 0;
+  private aimX = 0;
+  private aimY = 0;
+  lookX = 0;
+  lookY = 0;
+  readonly waves = Array.from({ length: 3 }, () => ({ x: 0, y: 0, start: -10 }));
+
+  get shot() {
+    return this.settings.cue ? filmAt(this.seconds) : null;
+  }
+
+  get passage() {
+    return this.shot?.passage ?? (1 - smooth(0, CUT_SECONDS, Math.abs(this.crossing)));
+  }
+
+  get warm() { return Number(this.study.word === 'Light'); }
+  get touchMode() { return Number(this.study.word === 'Touch'); }
   shiftX = 0;
   shiftY = 0;
   word: string;
@@ -74,27 +87,37 @@ export class StudioMotion {
   private vy = 0;
 
   constructor(public settings: StudioSettings) {
-    this.word = settings.word;
-    this.seconds = settings.frozen ? POUR_SECONDS : 0;
-    this.warm = Number(settings.study === STUDIES[1]);
-    this.rose = Number(settings.study === STUDIES[2]);
+    this.seconds = settings.cue?.from ?? (settings.frozen ? POUR_SECONDS : 0);
+    this.study = this.shot?.study ?? settings.study;
+    this.word = this.shot?.study.word ?? settings.word;
   }
 
   configure(next: StudioSettings) {
-    if (this.settings.replay !== next.replay) {
-      this.seconds = 0;
+    const seeking = next.cue !== this.settings.cue;
+    const restart = this.settings.replay !== next.replay;
+    if (seeking || restart) {
+      this.seconds = next.cue?.from ?? (restart ? 0 : POUR_SECONDS);
       this.shiftX = this.shiftY = this.vx = this.vy = 0;
+      this.opening = this.sunOffset = 0;
+      this.tilt = -0.29;
+      this.crossing = CUT_SECONDS;
+      this.waves.forEach(wave => { wave.start = -10; });
     }
-    if (next.frozen || this.settings.replay !== next.replay) this.touch(0, 0, false);
-    if (next.frozen && next.study !== this.settings.study) {
-      this.warm = Number(next.study === STUDIES[1]);
-      this.rose = Number(next.study === STUDIES[2]);
-    }
-    if (next.frozen) {
-      this.word = next.word;
+    const change = next.study !== this.settings.study;
+    if (next.frozen || seeking || restart || change) this.touch(0, 0, false);
+    if (change) this.crossing = -CUT_SECONDS;
+    this.settings = next;
+    if (next.frozen || seeking || restart) {
+      this.study = this.shot?.study ?? next.study;
+      this.word = this.shot?.study.word ?? next.word;
+      this.crossing = CUT_SECONDS;
       this.ink = 1;
     }
-    this.settings = next;
+  }
+
+  look(x: number, y: number) {
+    this.aimX = x;
+    this.aimY = y;
   }
 
   touch(x: number, y: number, active: boolean) {
@@ -103,7 +126,13 @@ export class StudioMotion {
       this.pullX = this.pullY = 0;
       return;
     }
-    this.origin ??= { x, y };
+    if (!this.origin) {
+      this.waves.unshift({ x, y, start: this.seconds });
+      this.waves.pop();
+      this.origin = { x, y };
+    }
+    if (this.study.word === 'Orbit') this.tilt = Math.atan2(y, Math.max(0.12, Math.abs(x))) * Math.sign(x || 1);
+    if (this.study.word === 'Light') this.sunOffset = Math.tanh(x * 1.6);
     this.pullX = 0.32 * Math.tanh((x - this.origin.x) * 2.4);
     this.pullY = 0.16 * Math.tanh((y - this.origin.y) * 4);
   }
@@ -111,17 +140,37 @@ export class StudioMotion {
   advance(dt: number) {
     const { frozen, study, word } = this.settings;
     if (frozen) return;
-    const blend = 1 - Math.exp(-dt * 4);
-    this.warm += (Number(study === STUDIES[1]) - this.warm) * blend;
-    this.rose += (Number(study === STUDIES[2]) - this.rose) * blend;
+    if (this.settings.cue) {
+      this.seconds = Math.min(DURATION, this.seconds + dt);
+      this.study = filmAt(this.seconds).study;
+      this.word = this.study.word;
+      return;
+    }
+    this.seconds += dt;
+    this.crossing = Math.min(CUT_SECONDS, this.crossing + dt);
+    if (this.crossing >= 0 && this.study !== study) {
+      this.study = study;
+      this.word = word;
+      this.ink = 1;
+    }
+    const ease = 1 - Math.exp(-dt * 3);
+    this.lookX += (this.aimX - this.lookX) * ease;
+    this.lookY += (this.aimY - this.lookY) * ease;
+    this.opening += (Number(Boolean(this.origin)) - this.opening) * (1 - Math.exp(-dt * 1.8));
+    if (this.study === study) this.transitionText(word, dt);
+    this.integrate(dt);
+  }
+
+  private transitionText(word: string, dt: number) {
     if (word !== this.word) {
       this.ink = Math.max(0, this.ink - dt * 7);
       if (this.ink === 0) this.word = word;
     } else {
       this.ink = Math.min(1, this.ink + dt * 5);
     }
-    this.seconds += dt;
+  }
 
+  private integrate(dt: number) {
     // Integrate the tether in short steps even on a throttled display.
     const steps = Math.max(1, Math.ceil(dt * 120));
     const h = dt / steps;

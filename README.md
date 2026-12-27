@@ -1,14 +1,34 @@
 # WHOLE
 
-A continuous liquid sculpture in a daylight studio. The three studies at `/`, `/light/` and `/touch/` share one canvas. The separate `/lab/` route measures the rendering engine.
+A liquid sculpture suspended over an alpine lake. Five scenes share a single canvas. The separate `/lab/` route measures the rendering engine.
 
-Drag the sculpture or focus it and hold an arrow key. **Freeze** stops the motion. **Light** moves the sun even when the shape is frozen. **Aa** puts a short phrase behind the lens. Text stays in memory in the current tab. The circular arrow replays the pour.
+## M3 · The film
+
+The objective is to let people direct the sculpture or watch the same five scenes as a continuous, silent 45-second film.
+
+| Scene | Route | Interaction |
+| --- | --- | --- |
+| Whole | `/` | Drag the glass into a new shape. |
+| Light | `/light/` | Move the sun through a molten ring. |
+| Touch | `/touch/` | Tap to send ripples through the reflection. |
+| Orbit | `/orbit/` | Drag to tilt the rings. |
+| Bloom | `/bloom/` | Hold to unfold the petals. |
+
+Choose **Scenes**, use the navigation arrows or scroll. Keyboard users can focus the sculpture and hold an arrow key. **Freeze** stops the motion. **Light** moves the sun even when frozen. **Aa** puts a short phrase behind the lens. Text stays in memory in the current tab. The circular arrow replays the pour.
+
+**Play film** starts a sequence of five nine-second shots. Pause or seek with the timeline. **Exit film** or Escape returns to the original scene and lettering. A hidden tab pauses playback. A visitor who prefers reduced motion starts on a still frame and can opt into either mode.
+
+Acceptance checks cover a continuous canvas across all five routes and browser history, a keyboard-operable film timeline, mobile scene selection, reduced motion and a navigable fallback without graphics acceleration.
 
 ## Development
 
 Use Node 24, then run `npm ci` and `npm run dev`.
 
 The studio uses the main thread. Hardware WebGPU runs the particle simulation. WebGL 2 uses an analytic surface with the same studio lighting and typography. Reduced motion starts on a static WebGL frame. Browsers without a usable renderer get the landscape or portrait stills in `public/`.
+
+The sky and mountain backdrop is an original generated panorama in `public/alpine.webp`. The renderer calculates the water, reflections, glass, petals, rings and camera moves. Bodoni Moda is served locally under the [SIL Open Font License](public/bodoni-moda-license.txt).
+
+To regenerate the stills and scene previews, run `node scripts/stills.mjs` with the development server running. Set `BASE_URL` to target a different server or base path. The script captures each scene directly from the settled WebGL canvas.
 
 ## Check the Pages export
 

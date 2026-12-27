@@ -42,14 +42,15 @@ test('one continuous canvas across studies, deep links and history', async ({ pa
   const canvas = page.locator('canvas');
   await expect(canvas).toHaveAttribute('data-phase', 'settled');
   const original = await canvas.elementHandle();
-  for (const word of ['Touch', 'Whole']) {
+  for (const word of ['Touch', 'Orbit', 'Bloom', 'Whole']) {
     await page.getByRole('link', { name: 'Next study, ' + word }).click();
     await expect(page.getByRole('heading', { name: word })).toBeAttached();
     expect(await canvas.evaluate((current, first) => current === first, original)).toBe(true);
     await expect(canvas).toHaveAttribute('data-phase', 'settled');
+    await expect(canvas).toHaveAttribute('data-study', word);
   }
   await page.goBack();
-  await expect(page.getByRole('heading', { name: 'Touch' })).toBeAttached();
+  await expect(page.getByRole('heading', { name: 'Bloom' })).toBeAttached();
   expect(await canvas.evaluate((current, first) => current === first, original)).toBe(true);
   expect(await page.pageErrors()).toEqual([]);
 });
@@ -91,4 +92,55 @@ test('the lab still reports real frames', async ({ page }) => {
   await page.waitForFunction(() => window.__wholeResult || window.__wholeError);
   expect(await page.evaluate(() => window.__wholeError)).toBeUndefined();
   expect(await page.evaluate(() => window.__wholeResult?.stats.frames.fps)).toBeGreaterThan(0);
+});
+
+test('film plays, pauses, seeks and returns to the custom word on the same canvas', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('./touch/');
+  const canvas = page.locator('canvas');
+  await expect(canvas).toHaveAttribute('data-study', 'Touch');
+  const first = await canvas.elementHandle();
+  await page.getByRole('button', { name: 'Change text' }).click();
+  await page.getByRole('textbox').fill('Rain');
+  await page.getByRole('textbox').press('Enter');
+  await page.getByRole('button', { name: /Play film/ }).click();
+  await expect(canvas).toHaveAttribute('data-study', 'Whole');
+  const range = page.getByRole('slider', { name: 'Film position' });
+  await expect.poll(async () => Number(await range.inputValue())).toBeGreaterThan(0);
+  await page.getByRole('button', { name: 'Pause film' }).click();
+  await range.press('End');
+  await expect(canvas).toHaveAttribute('data-study', 'Bloom');
+  await expect(page.getByRole('button', { name: 'Replay film' })).toBeVisible();
+  await range.press('PageDown');
+  await expect(range).toHaveAttribute('aria-valuetext', /Bloom/);
+  await range.press('Home');
+  await expect(canvas).toHaveAttribute('data-study', 'Whole');
+  await expect(range).toHaveValue('0');
+  await page.getByRole('button', { name: 'Resume film' }).click();
+  await expect.poll(async () => Number(await range.inputValue())).toBeGreaterThan(0);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: /Play film/ })).toBeFocused();
+  await expect(canvas).toHaveAttribute('data-study', 'Touch');
+  await expect(page.getByRole('group', { name: /Still liquid sculpture, Rain/ })).toBeVisible();
+  expect(await canvas.evaluate((current, original) => current === original, first)).toBe(true);
+  expect(await page.pageErrors()).toEqual([]);
+});
+
+test('the mobile scene picker shows all five stills and opens each new chapter', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('./');
+  const picker = page.getByRole('dialog', { name: 'Scenes' });
+  for (const word of ['Orbit', 'Bloom']) {
+    await page.getByRole('button', { name: 'Scenes' }).click();
+    await expect(picker.getByRole('link')).toHaveCount(5);
+    await expect.poll(() => picker.locator('img').evaluateAll((images: HTMLImageElement[]) =>
+      images.every((image) => image.naturalWidth > 0))).toBe(true);
+    await picker.getByRole('link', { name: new RegExp(word) }).click();
+    await expect(picker).toBeHidden();
+    await expect(page.locator('canvas')).toHaveAttribute('data-study', word);
+    await expect(page.getByRole('heading', { name: word })).toBeAttached();
+    await expect(page.getByRole('button', { name: /Play film/ })).toBeInViewport();
+  }
+  expect(await page.pageErrors()).toEqual([]);
 });
