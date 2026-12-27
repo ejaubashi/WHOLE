@@ -14,7 +14,9 @@ concurrency:
 
 jobs:
   test:
-    name: Test
+    name: Test and build
+    env:
+      NEXT_PUBLIC_BASE_PATH: /WHOLE
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -26,28 +28,16 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
-
-  build:
-    name: Build
-    needs: test
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
       - run: npm run build
-        env:
-          NEXT_PUBLIC_BASE_PATH: /WHOLE
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npm run smoke
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: out
 
   deploy:
     name: Deploy
-    needs: build
+    needs: test
     runs-on: ubuntu-latest
     permissions:
       pages: write

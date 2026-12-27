@@ -38,25 +38,3 @@ export interface PointerSample {
   active: boolean;
   epochMs: number;
 }
-
-export type ToWorker =
-  | { type: 'init'; canvas: OffscreenCanvas; width: number; height: number; dpr: number; options: EngineOptions }
-  | { type: 'resize'; width: number; height: number; dpr: number }
-  | { type: 'pointer'; sample: PointerSample }
-  | { type: 'resetStats' }
-  | { type: 'dispose' };
-
-export type FromWorker =
-  | { type: 'ready'; info: EngineInfo }
-  | { type: 'stats'; stats: EngineStats }
-  | { type: 'error'; message: string };
-
-export interface EngineHost {
-  readonly info: EngineInfo;
-  readonly mode: 'main' | 'worker';
-  resize(width: number, height: number, dpr: number): void;
-  pointer(sample: PointerSample): void;
-  resetStats(): void;
-  stats(): EngineStats | null;
-  dispose(): void;
-}

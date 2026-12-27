@@ -358,9 +358,7 @@ export function createFluid(view: View, config: FluidConfig) {
   const field = texture3D(volume, null, 0);
   const sampleAt = (p: V3) => field.sample(p.mul(0.5 / DOMAIN_HALF).add(0.5));
 
-  const fragment = Fn(() => {
-    const rd = view.rayDir().toVar();
-    const ro = view.camPos;
+  const sampleRay = (ro: V3, rd: V3) => {
     const out = vec4(0).toVar();
     const b = dot(ro, rd);
     const disc = b.mul(b).sub(dot(ro, ro).sub(BOUND * BOUND));
@@ -418,10 +416,11 @@ export function createFluid(view: View, config: FluidConfig) {
     });
 
     return out;
-  });
+  };
 
   return {
-    fragment,
+    fragment: Fn(() => sampleRay(view.camPos, view.rayDir().toVar())),
+    sampleRay,
     volume,
     simulate: [clearGrid, p2g1, p2g2, updateGrid, g2p],
     present: [smoothGrid, blurGrid, writeVolume],

@@ -2,14 +2,13 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { parseLabParams, type LabParams } from '@/core/labParams';
-import type { EngineHost, EngineInfo, EngineOptions, EngineStats } from '@/core/protocol';
-import { createMainHost } from '@/host/mainHost';
-import { createWorkerHost, workerRenderingSupported } from '@/host/workerHost';
+import type { EngineInfo, EngineOptions, EngineStats } from '@/core/protocol';
+import { createEngine, type Engine } from '@/engine/createEngine';
 
 interface LabResult {
   params: LabParams;
   info: EngineInfo;
-  mode: 'main' | 'worker';
+  mode: 'main';
   stats: EngineStats;
   userAgent: string;
 }
@@ -23,7 +22,7 @@ declare global {
 
 type Status =
   | { kind: 'starting' }
-  | { kind: 'running'; info: EngineInfo; mode: 'main' | 'worker'; stats: EngineStats | null }
+  | { kind: 'running'; info: EngineInfo; mode: 'main'; stats: EngineStats | null }
   | { kind: 'failed'; message: string };
 
 const WARMUP_MS = 3000;
@@ -47,7 +46,7 @@ export function Lab() {
     canvas.setAttribute('aria-label', 'Liquid simulation prototype');
     stage.appendChild(canvas);
 
-    let host: EngineHost | null = null;
+    let host: Engine | null = null;
     let cancelled = false;
     const timers: number[] = [];
     let loadFrame = 0;
@@ -59,14 +58,6 @@ export function Lab() {
       fixedScale: params.scale,
       mobile: isMobile(),
       wideGamut: params.wideGamut && window.matchMedia('(color-gamut: p3)').matches,
-    };
-
-    const start = async (): Promise<EngineHost> => {
-      const { width, height, dpr } = size();
-      if (params.host === 'worker' && workerRenderingSupported()) {
-        return createWorkerHost(canvas, width, height, dpr, options);
-      }
-      return createMainHost(canvas, width, height, dpr, options);
     };
 
     const onPointer = (event: PointerEvent): void => {
@@ -88,7 +79,7 @@ export function Lab() {
       host?.resize(width, height, dpr);
     });
 
-    start()
+    createEngine({ canvas, ...size(), options })
       .then((created) => {
         if (cancelled) {
           created.dispose();
@@ -96,10 +87,10 @@ export function Lab() {
         }
         host = created;
         observer.observe(stage);
-        setStatus({ kind: 'running', info: created.info, mode: created.mode, stats: null });
+        setStatus({ kind: 'running', info: created.info, mode: 'main', stats: null });
         timers.push(
           window.setInterval(() => {
-            setStatus({ kind: 'running', info: created.info, mode: created.mode, stats: created.stats() });
+            setStatus({ kind: 'running', info: created.info, mode: 'main', stats: created.stats() });
           }, 250),
         );
 
@@ -118,7 +109,7 @@ export function Lab() {
             window.setTimeout(() => {
               const stats = created.stats();
               if (stats === null) return;
-              const result: LabResult = { params, info: created.info, mode: created.mode, stats, userAgent: navigator.userAgent };
+              const result: LabResult = { params, info: created.info, mode: 'main', stats, userAgent: navigator.userAgent };
               window.__wholeResult = result;
               if (params.report !== null) {
                 navigator.sendBeacon(params.report, JSON.stringify(result));

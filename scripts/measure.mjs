@@ -12,14 +12,10 @@ const still = process.env.STILL === '1';
 const extra = process.env.EXTRA ? `&${process.env.EXTRA}` : '';
 
 const scenarios = [
-  { name: 'webgpu-main', query: 'backend=webgpu&host=main' },
-  { name: 'webgpu-worker', query: 'backend=webgpu&host=worker' },
-  { name: 'webgl-main', query: 'backend=webgl&host=main' },
-  { name: 'webgl-worker', query: 'backend=webgl&host=worker' },
-  { name: 'webgpu-main-load8', query: 'backend=webgpu&host=main&load=8' },
-  { name: 'webgpu-worker-load8', query: 'backend=webgpu&host=worker&load=8' },
-  { name: 'webgl-main-load8', query: 'backend=webgl&host=main&load=8' },
-  { name: 'webgl-worker-load8', query: 'backend=webgl&host=worker&load=8' },
+  { name: 'webgpu-main', query: 'backend=webgpu' },
+  { name: 'webgl-main', query: 'backend=webgl' },
+  { name: 'webgpu-main-load8', query: 'backend=webgpu&load=8' },
+  { name: 'webgl-main-load8', query: 'backend=webgl&load=8' },
 ].filter((s) => only.length === 0 || only.includes(s.name));
 
 const f = (v, d = 1) => (typeof v === 'number' ? v.toFixed(d) : 'n/a');

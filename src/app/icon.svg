@@ -1,1 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" fill="#fff"/><circle cx="16" cy="16" r="10" fill="#bfe3ea"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44">
+  <rect width="44" height="44" fill="#fafafa" rx="10"/>
+  <g fill="none" stroke="#101013" stroke-width="2">
+    <ellipse cx="22" cy="22" rx="8" ry="20.5" transform="rotate(6 22 22)"/>
+    <ellipse cx="22" cy="22" rx="8" ry="20.5" transform="rotate(19 22 22)"/>
+    <ellipse cx="22" cy="22" rx="8" ry="20.5" transform="rotate(32 22 22)"/>
+    <ellipse cx="22" cy="22" rx="8" ry="20.5" transform="rotate(45 22 22)"/>
+    <ellipse cx="22" cy="22" rx="8" ry="20.5" transform="rotate(58 22 22)"/>
+    <ellipse cx="22" cy="22" rx="8" ry="20.5" transform="rotate(71 22 22)"/>
+    <ellipse cx="22" cy="22" rx="8" ry="20.5" transform="rotate(84 22 22)"/>
+  </g>
+</svg>

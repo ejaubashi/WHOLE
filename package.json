@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
+    "smoke": "playwright test",
     "measure": "node scripts/measure.mjs"
   },
   "dependencies": {

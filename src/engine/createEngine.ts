@@ -5,23 +5,32 @@ import { DEFAULT_GOVERNOR, Governor } from '@/core/governor';
 import type { EngineInfo, EngineOptions, EngineStats, PointerSample } from '@/core/protocol';
 import { pickTier, type BackendKind } from '@/core/quality';
 import { TARGET_MS, framePlan, refreshIntervalMs } from '@/core/refresh';
+import { framing, StudioMotion, type StudioSettings } from '@/core/studio';
+import { createLens } from './lens';
 import { createComposite } from './composite';
 import { createFluid } from './fluid';
 import { createSdfBody } from './sdfBody';
 import { DOMAIN_HALF, createView } from './view';
 
 export interface EngineInit {
-  canvas: HTMLCanvasElement | OffscreenCanvas;
+  canvas: HTMLCanvasElement;
   width: number;
   height: number;
   dpr: number;
   options: EngineOptions;
+  studio?: {
+    settings: StudioSettings;
+    lettering: { canvas: HTMLCanvasElement; draw(word: string): number };
+    onDraw(seconds: number): void;
+    onError(error: unknown): void;
+  };
 }
 
 export interface Engine {
   readonly info: EngineInfo;
   resize(width: number, height: number, dpr: number): void;
   pointer(sample: PointerSample): void;
+  configure(settings: StudioSettings): void;
   resetStats(): void;
   stats(): EngineStats;
   dispose(): void;
@@ -61,9 +70,9 @@ function measureRefresh(): Promise<number> {
 }
 
 export async function createEngine(init: EngineInit): Promise<Engine> {
-  const { options } = init;
+  const { options, studio } = init;
   const renderer = new THREE.WebGPURenderer({
-    canvas: init.canvas as HTMLCanvasElement,
+    canvas: init.canvas,
     antialias: false,
     alpha: false,
     depth: false,
@@ -110,7 +119,12 @@ export async function createEngine(init: EngineInit): Promise<Engine> {
   });
 
   const fluid = backend === 'webgpu' ? createFluid(view, tier) : null;
-  const body = fluid === null ? createSdfBody(view, tier.marchSteps) : null;
+  const motion = studio ? new StudioMotion(studio.settings) : null;
+  const lettering = studio ? new THREE.CanvasTexture(studio.lettering.canvas) : null;
+  if (lettering) lettering.flipY = false;
+  let drawnWord: string | null = null;
+  let letterAspect = 1;
+  const lens = lettering ? createLens(view, fluid, fluid ? tier.bodyRadiusCells * 2 / tier.grid : 0, lettering, surface.texture) : null;
 
   const quad = (fragmentNode: THREE.Node): THREE.QuadMesh => {
     const material = new THREE.NodeMaterial();
@@ -119,13 +133,9 @@ export async function createEngine(init: EngineInit): Promise<Engine> {
     material.depthWrite = false;
     return new THREE.QuadMesh(material);
   };
-  const surfaceQuad = quad(fluid !== null ? fluid.fragment() : createSdfBodyFragment());
-  const compositeQuad = quad(createComposite(view, surface.texture).fragment());
-
-  function createSdfBodyFragment(): THREE.Node {
-    if (body === null) throw new Error('No surface source.');
-    return body.fragment();
-  }
+  const source = lens ?? fluid ?? createSdfBody(view, tier.marchSteps);
+  const surfaceQuad = quad(source.fragment());
+  const compositeQuad = quad(lens ? lens.composite() : createComposite(view, surface.texture).fragment());
 
   const governor = new Governor({ ...DEFAULT_GOVERNOR, budgetMs: plan.budgetMs, levels: tier.levels, startLevel: tier.startLevel });
   const frames = new Series(900);
@@ -137,6 +147,8 @@ export async function createEngine(init: EngineInit): Promise<Engine> {
   let dpr = Math.min(init.dpr, tier.maxDpr);
   let basis: CameraBasis = cameraBasis([0, 0, 4], [0, 0, 0], FOV_DEG, 1);
   const scaleNow = (): number => options.fixedScale ?? governor.scale;
+  let dirty = true;
+  let first = true;
 
   const resizeSurface = (): void => {
     const s = scaleNow();
@@ -174,26 +186,42 @@ export async function createEngine(init: EngineInit): Promise<Engine> {
   let tick = 0;
 
   const frame = (now: number): void => {
-    if (disposed) return;
+    if (disposed || (motion?.settings.frozen && !dirty)) return;
     tick += 1;
     if (tick % plan.stride !== 0) return;
+    dirty = false;
     const cpuStart = performance.now();
     const dtMs = lastNow === 0 ? plan.budgetMs : now - lastNow;
     if (lastNow !== 0) frames.push(dtMs);
     lastNow = now;
     const dt = Math.min(dtMs, 50) / 1000;
+    const paused = motion?.settings.frozen;
+    motion?.advance(Math.min(dtMs, 120) / 1000);
     timeS += dt;
-    view.time.value = timeS;
+    view.time.value = motion?.seconds ?? timeS;
+    if (motion && lens && studio && lettering) {
+      if (motion.word !== drawnWord) {
+        drawnWord = motion.word;
+        letterAspect = studio.lettering.draw(drawnWord);
+        lettering.needsUpdate = true;
+      }
+      lens.update(motion, cssWidth, cssHeight, letterAspect);
+    }
 
     let pointerVelocity: Vec3 = [0, 0, 0];
     if (pending !== null) {
       latency.push(performance.timeOrigin + cpuStart - pending.epochMs);
       active = pending.active;
-      const direction = rayDirection(basis, pending.x, pending.y);
-      view.pointerOrigin.value.set(...basis.position);
-      view.pointerDir.value.set(...direction);
-      const distance = dot(scale(basis.position, -1), basis.forward) / dot(direction, basis.forward);
-      const touch = add(basis.position, scale(direction, distance));
+      let touch: Vec3;
+      if (motion) {
+        touch = [view.pointerOrigin.value.x, view.pointerOrigin.value.y, 0];
+      } else {
+        const direction = rayDirection(basis, pending.x, pending.y);
+        view.pointerOrigin.value.set(...basis.position);
+        view.pointerDir.value.set(...direction);
+        const distance = dot(scale(basis.position, -1), basis.forward) / dot(direction, basis.forward);
+        touch = add(basis.position, scale(direction, distance));
+      }
       if (lastTouch !== null && active) {
         const v = scale(sub(touch, lastTouch), 1 / (2 * DOMAIN_HALF * dt));
         const speed = length(v);
@@ -202,12 +230,15 @@ export async function createEngine(init: EngineInit): Promise<Engine> {
       lastTouch = active ? touch : null;
       pending = null;
     }
-    strength += ((active ? 1 : 0) - strength) * (1 - Math.exp(-dt * (active ? 12 : 3)));
+    if (!paused) strength += ((active ? 1 : 0) - strength) * (1 - Math.exp(-dt * (active ? 12 : 3)));
     view.pointerStrength.value = strength;
 
-    if (fluid !== null) {
+    if (fluid !== null && (!paused || first)) {
       const u = fluid.uniforms;
-      u.pointerOrigin.value.set(...worldToDomain(basis.position, DOMAIN_HALF));
+      const origin: Vec3 = motion
+        ? [view.pointerOrigin.value.x - motion.shiftX, view.pointerOrigin.value.y - motion.shiftY, 2]
+        : basis.position;
+      u.pointerOrigin.value.set(...worldToDomain(origin, DOMAIN_HALF));
       u.pointerDir.value.copy(view.pointerDir.value);
       u.pointerPush.value = strength * POINTER_PUSH;
       u.pointerDrag.value = strength * POINTER_DRAG;
@@ -215,14 +246,17 @@ export async function createEngine(init: EngineInit): Promise<Engine> {
       const steps = dtMs > TARGET_MS * 1.5 ? 2 : 1;
       for (let i = 0; i < steps; i += 1) renderer.compute(fluid.simulate);
       renderer.compute(fluid.present);
-    } else if (body !== null) {
-      body.update(timeS);
+    } else if ('radius' in source) {
+      source.update(timeS);
     }
 
     renderer.setRenderTarget(surface);
     surfaceQuad.render(renderer);
     renderer.setRenderTarget(null);
     compositeQuad.render(renderer);
+    first = false;
+    if (motion) studio?.onDraw(motion.seconds);
+    if (paused) return;
 
     if (queue !== null && !resolving) {
       resolving = true;
@@ -255,7 +289,18 @@ export async function createEngine(init: EngineInit): Promise<Engine> {
   };
 
   if (fluid !== null) await renderer.computeAsync(fluid.present);
-  await renderer.setAnimationLoop(frame);
+  if (studio) {
+    renderer.onDeviceLost = studio.onError;
+    await renderer.setAnimationLoop((now) => {
+      try {
+        frame(now);
+      } catch (error) {
+        studio.onError(error);
+      }
+    });
+  } else {
+    await renderer.setAnimationLoop(frame);
+  }
 
   const info: EngineInfo = {
     backend,
@@ -272,11 +317,36 @@ export async function createEngine(init: EngineInit): Promise<Engine> {
       cssWidth = Math.max(1, width);
       cssHeight = Math.max(1, height);
       dpr = Math.min(nextDpr, tier.maxDpr);
+      dirty = true;
       layout();
       governor.pause(RESIZE_PAUSE_FRAMES);
     },
     pointer(sample) {
+      if (motion?.settings.frozen) return;
+      if (motion) {
+        // Preserve the grab point even when moves arrive faster than frames.
+        const { spanX, spanY } = framing(cssWidth, cssHeight);
+        const x = sample.x * spanX / 2;
+        const y = sample.y * spanY / 2;
+        motion.touch(x, y, sample.active);
+        if (sample.active) {
+          view.pointerOrigin.value.set(x, y, 2);
+          // Keep the impulse of a tap that begins and ends between frames.
+          strength = Math.max(0.32, strength);
+        }
+      }
       pending = sample;
+    },
+    configure(settings) {
+      if (!motion) return;
+      if (settings.frozen || settings.replay !== motion.settings.replay) {
+        active = false;
+        lastTouch = null;
+        pending = null;
+      }
+      if (settings.frozen !== motion.settings.frozen) lastNow = 0;
+      motion.configure(settings);
+      dirty = true;
     },
     resetStats() {
       frames.clear();
@@ -303,6 +373,8 @@ export async function createEngine(init: EngineInit): Promise<Engine> {
       ping?.port1.close();
       ping?.port2.close();
       void renderer.setAnimationLoop(null);
+      renderer.onDeviceLost = () => {};
+      lettering?.dispose();
       surface.dispose();
       fluid?.volume.dispose();
       renderer.dispose();

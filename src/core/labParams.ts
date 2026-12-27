@@ -1,6 +1,5 @@
 export interface LabParams {
   backend: 'auto' | 'webgpu' | 'webgl';
-  host: 'main' | 'worker';
   particles: number | null;
   scale: number | null;
   loadMs: number;
@@ -22,7 +21,6 @@ export function parseLabParams(search: string): LabParams {
   const report = q.get('report');
   return {
     backend: backend === 'webgpu' || backend === 'webgl' ? backend : 'auto',
-    host: q.get('host') === 'worker' ? 'worker' : 'main',
     particles: num(q.get('n'), 1, 1e7),
     scale: num(q.get('scale'), 0.1, 1),
     loadMs: num(q.get('load'), 0, 100) ?? 0,
