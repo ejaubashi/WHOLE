@@ -1,6 +1,6 @@
 import type * as THREE from 'three/webgpu';
 import { dot, exp, float, floor, fract, length, sin, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl';
-import { HORIZON } from '@/core/film';
+import { CENTRE_Y, HORIZON } from '@/core/film';
 import type { StudioMotion } from '@/core/studio';
 import type { View } from './view';
 
@@ -33,7 +33,7 @@ export function createWeather(view: View, clouds: THREE.Texture, lightning: THRE
   }
 
   function rain(screen: V2) {
-    const x = screen.x.sub(0.5).mul(aspect).add(screen.y.sub(0.415).mul(wind.mul(0.24).add(0.1)));
+    const x = screen.x.sub(0.5).mul(aspect).add(screen.y.sub(CENTRE_Y).mul(wind.mul(0.24).add(0.1)));
     function streaks(scale: number, speed: number) {
       const field = vec2(x.mul(scale), screen.y.sub(t.mul(speed)).mul(scale * 0.14)
         .add(fract(floor(x.mul(scale)).mul(0.61803))));
@@ -55,7 +55,8 @@ export function createWeather(view: View, clouds: THREE.Texture, lightning: THRE
   }
 
   function update(motion: StudioMotion) {
-    active.value = Number(motion.study.word === 'Storm');
+    const dive = motion.dive;
+    active.value = Number(dive ? !dive.submerged : motion.study.word === 'Storm');
     if (!active.value) return;
     const strike = motion.strike;
     energy.value = strike.charge;

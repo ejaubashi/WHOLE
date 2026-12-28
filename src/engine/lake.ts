@@ -12,10 +12,23 @@ type F = THREE.Node<'float'>;
 type V2 = THREE.Node<'vec2'>;
 type V3 = THREE.Node<'vec3'>;
 
-
 const centre = vec2(0.5, CENTRE_Y);
 const hash = (p: V2) => fract(fract(dot(p, vec2(0.06711056, 0.00583715))).mul(52.9829189));
 const glow = (x: F) => exp(x.mul(x).negate());
+
+export function lightLeak(color: V3, edge: V2, aspect: F, passage: F) {
+  const result = color.toVar();
+  If(passage.greaterThan(0), () => {
+    // Both sides of the edit converge on the same refracted light.
+    // Keep the centre bright while the edges retain a spectrum.
+    const ray = edge.mul(vec2(aspect, 1));
+    const r = length(ray);
+    const hue = cos(r.mul(10).add(ray.y.mul(2)).add(vec3(0, 2.1, 4.2)).add(passage.mul(4)));
+    const leak = vec3(0.78, 0.82, 0.89).add(hue.mul(0.19)).add(glow(r.mul(3)).mul(0.6));
+    result.assign(mix(result, leak, smoothstep(0.38, 0.998, passage)));
+  });
+  return result;
+}
 
 // Two independent, tileable fields for slopes on the water plane.
 function slopes() {
@@ -40,6 +53,8 @@ export interface SkyMaps {
 
 export function createLake(view: View, maps: SkyMaps) {
   const noise = slopes();
+  const tracking = uniform(0);
+  const horizon = uniform(HORIZON);
   const weather = createWeather(view, maps.clouds, maps.lightning, noise);
   const t = view.time;
   const span = uniform(new THREE.Vector2());
@@ -78,7 +93,7 @@ export function createLake(view: View, maps: SkyMaps) {
       });
     }
     st.addAssign(ripple.mul(vec2(0.115, -0.115)).div(span));
-    const distance = st.y.sub(HORIZON).div(1 - HORIZON).clamp(0, 1).toVar();
+    const distance = st.y.sub(horizon).div(1 - HORIZON).clamp(0, 1).toVar();
     const slope = vec2(0).toVar();
     If(distance.greaterThan(0), () => {
       const z = float(1).div(distance.add(0.11));
@@ -91,7 +106,7 @@ export function createLake(view: View, maps: SkyMaps) {
       const wake = sin(rings.mul(69).sub(t.mul(3.4))).mul(exp(rings.mul(-2.2)));
       slope.y.addAssign(wake.mul(0.88));
       slope.mulAssign(weather.active.mul(0.75).add(1));
-      st.y.assign(float(2 * HORIZON).sub(st.y));
+      st.y.assign(horizon.mul(2).sub(st.y));
       st.addAssign(slope.mul(vec2(0.019, 0.07)).mul(distance.add(0.025)));
     });
 
@@ -99,7 +114,7 @@ export function createLake(view: View, maps: SkyMaps) {
     const delta = st.sub(centre);
     const radial = length(delta.mul(vec2(view.aspect, 1)));
     const barrel = radial.mul(radial).mul(passage).mul(0.78);
-    const source = centre.add(delta.mul(barrel.add(1)).div(zoom)).add(gaze.mul(0.01)).toVar();
+    const source = centre.add(delta.mul(barrel.add(1)).div(zoom)).add(gaze.mul(0.01)).add(vec2(0, tracking)).toVar();
     return { source, distance, slope, ripple };
   }
 
@@ -200,15 +215,7 @@ export function createLake(view: View, maps: SkyMaps) {
     result.addAssign(length(ripple).mul(vec3(0.27, 0.41, 0.56)));
     const edge = uv().sub(0.5);
     result.mulAssign(float(1).sub(dot(edge, edge).mul(0.24)));
-    If(passage.greaterThan(0), () => {
-      // Both sides of the edit converge on the same refracted light.
-      // Keep the centre bright while the edges retain a spectrum.
-      const ray = edge.mul(vec2(view.aspect, 1));
-      const r = length(ray);
-      const hue = cos(r.mul(10).add(ray.y.mul(2)).add(vec3(0, 2.1, 4.2)).add(passage.mul(4)));
-      const leak = vec3(0.78, 0.82, 0.89).add(hue.mul(0.19)).add(glow(r.mul(3)).mul(0.6));
-      result.assign(mix(result, leak, smoothstep(0.38, 0.998, passage)));
-    });
+    result.assign(lightLeak(result, edge, view.aspect, passage));
     result.addAssign(hash(screenCoordinate.xy).sub(0.5).mul(0.023));
     return result;
   }
@@ -216,6 +223,9 @@ export function createLake(view: View, maps: SkyMaps) {
   function update(motion: StudioMotion, frame: ReturnType<typeof framing>, x: number, y: number, size: number) {
     const { study, seconds, shot } = motion;
     weather.update(motion);
+    const dive = motion.dive;
+    tracking.value = dive?.tracking ?? 0;
+    horizon.value = dive?.lake ?? HORIZON;
     span.value.set(frame.spanX, frame.spanY);
     fill.value = size;
     shift.value.set(x, y);
@@ -229,7 +239,7 @@ export function createLake(view: View, maps: SkyMaps) {
     gaze.value.set(move, shot ? 0 : motion.lookY * 0.22);
     tilt.value = shot?.tilt ?? motion.tilt + Math.sin(seconds * 0.48) * 0.085;
     passage.value = motion.passage;
-    zoom.value = frame.cameraScale + Math.pow(motion.passage, 2) * 4.8;
+    zoom.value = frame.cameraScale * (dive?.magnification ?? 1) + Math.pow(motion.passage, 2) * 4.8;
     const angle = (shot?.azimuth ?? motion.settings.angle) * Math.PI / 180;
     if (motion.warm) {
       const travel = -Math.cos(angle) * 0.255 + motion.sunOffset * 0.32;
@@ -256,5 +266,5 @@ export function createLake(view: View, maps: SkyMaps) {
       else v.value.set(w.x, w.y, seconds - w.start);
     });
   }
-  return { plane, project, background, reflectedSky, finish, update, night, pink, pulse, tilt, weather, dispose: () => noise.dispose() };
+  return { plane, project, background, reflectedSky, finish, update, night, pink, pulse, tilt, weather, noise, dispose: () => noise.dispose() };
 }

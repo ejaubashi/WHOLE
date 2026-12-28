@@ -3,7 +3,7 @@ import { attribute, min, normalView, smoothstep, vec4 } from 'three/tsl';
 import { CENTRE_Y } from '@/core/film';
 import type { framing, StudioMotion } from '@/core/studio';
 
-// Cut one closed shell into triangular prisms with inward-pointing tips.
+// Cut one closed shell into tetrahedra with inward-pointing tips.
 // Each piece has a fixed pivot and angular velocity. Write the faces back
 // to one mesh so all fragments share a single depth pass.
 function cutShell() {

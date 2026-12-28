@@ -7,6 +7,7 @@ import { pickTier, type BackendKind } from '@/core/quality';
 import { TARGET_MS, framePlan, refreshIntervalMs } from '@/core/refresh';
 import { CENTRE_Y } from '@/core/film';
 import { framing, StudioMotion, type StudioSettings } from '@/core/studio';
+import { createAbyss } from './abyss';
 import { createLens } from './lens';
 import { createComposite } from './composite';
 import { createFluid } from './fluid';
@@ -23,9 +24,10 @@ export interface EngineInit {
     settings: StudioSettings;
     panorama: HTMLImageElement;
     clouds: HTMLImageElement;
+    canyon: HTMLImageElement;
     lightning: HTMLCanvasElement;
     lettering: { canvas: HTMLCanvasElement; draw(word: string): number };
-    onDraw(seconds: number, scene: string): void;
+    onDraw(seconds: number, scene: string, dive?: string): void;
     onError(error: unknown): void;
   };
 }
@@ -138,15 +140,17 @@ export async function createEngine(init: EngineInit): Promise<Engine> {
   const maps = studio && {
     alpine: skyMap(studio.panorama),
     clouds: skyMap(studio.clouds),
+    canyon: skyMap(studio.canyon),
     lightning: skyMap(studio.lightning),
   };
   const lens = lettering && maps ? createLens(view, fluid, fluid ? tier.bodyRadiusCells * 2 / tier.grid : 0, lettering, surface.texture, maps) : null;
 
   const materials: THREE.NodeMaterial[] = [];
-  const quad = (fragmentNode: THREE.Node): THREE.QuadMesh => {
+  const quad = (fragmentNode: THREE.Node, transparent = false): THREE.QuadMesh => {
     const material = new THREE.NodeMaterial();
     materials.push(material);
     material.fragmentNode = fragmentNode;
+    material.transparent = transparent;
     material.depthTest = false;
     material.depthWrite = false;
     return new THREE.QuadMesh(material);
@@ -154,6 +158,10 @@ export async function createEngine(init: EngineInit): Promise<Engine> {
   const source = lens ?? fluid ?? createSdfBody(view, tier.marchSteps);
   const surfaceQuad = quad(source.fragment());
   const compositeQuad = quad(lens ? lens.composite() : createComposite(view, surface.texture).fragment());
+
+  const abyss = lens && maps && lettering ? createAbyss(view, maps.canyon, lettering, lens.noise) : null;
+  const deepQuad = abyss && quad(abyss.fragment(), true);
+  let prepared = false;
 
   const governor = new Governor({ ...DEFAULT_GOVERNOR, budgetMs: plan.budgetMs, levels: tier.levels, startLevel: tier.startLevel });
   const frames = new Series(900);
@@ -217,13 +225,22 @@ export async function createEngine(init: EngineInit): Promise<Engine> {
     motion?.advance((motion.settings.cue ? dtMs : Math.min(dtMs, 120)) / 1000);
     timeS += dt;
     view.time.value = motion?.seconds ?? timeS;
+    const dive = motion?.dive;
+    const underwater = dive ? dive.submerged : motion?.study.word === 'Abyss';
+    const split = !!dive && !underwater && dive.boundary < 1.22;
     if (motion && lens && studio && lettering) {
       if (motion.word !== drawnWord) {
         drawnWord = motion.word;
         letterAspect = studio.lettering.draw(drawnWord);
         lettering.needsUpdate = true;
       }
-      lens.update(motion, cssWidth, cssHeight, letterAspect);
+      if (!underwater) lens.update(motion, cssWidth, cssHeight, letterAspect);
+      if (underwater || split) abyss?.update(motion, cssWidth, cssHeight, letterAspect);
+      // Compile the underwater pass before the waterline enters the shot.
+      if (deepQuad && !prepared && motion.study.word === 'Storm') {
+        prepared = true;
+        void renderer.compileAsync(deepQuad, deepQuad.camera).catch(studio.onError);
+      }
     }
 
     let pointerVelocity: Vec3 = [0, 0, 0];
@@ -251,7 +268,7 @@ export async function createEngine(init: EngineInit): Promise<Engine> {
     if (!paused) strength += ((active ? 1 : 0) - strength) * (1 - Math.exp(-dt * (active ? 12 : 3)));
     view.pointerStrength.value = strength;
 
-    if (fluid !== null && (!paused || first)) {
+    if (!underwater && fluid !== null && (!paused || first)) {
       const u = fluid.uniforms;
       const origin: Vec3 = motion
         ? [view.pointerOrigin.value.x - motion.shiftX, view.pointerOrigin.value.y - motion.shiftY, 2]
@@ -268,13 +285,20 @@ export async function createEngine(init: EngineInit): Promise<Engine> {
       source.update(timeS);
     }
 
-    renderer.setRenderTarget(surface);
-    surfaceQuad.render(renderer);
-    if (motion?.study.word === 'Storm') lens?.shards.render(renderer);
-    renderer.setRenderTarget(null);
-    compositeQuad.render(renderer);
+    if (!underwater) {
+      renderer.setRenderTarget(surface);
+      surfaceQuad.render(renderer);
+      if (motion?.study.word === 'Storm' && (!dive || dive.fragments > 0)) lens?.shards.render(renderer);
+      renderer.setRenderTarget(null);
+      compositeQuad.render(renderer);
+    }
+    if (deepQuad && (underwater || split)) {
+      renderer.autoClear = !split;
+      deepQuad.render(renderer);
+      renderer.autoClear = true;
+    }
     first = false;
-    if (motion) studio?.onDraw(motion.seconds, motion.study.word);
+    if (motion) studio?.onDraw(motion.seconds, motion.study.word, dive?.phase);
     if (paused) return;
 
     if (queue !== null && !resolving) {
@@ -344,7 +368,7 @@ export async function createEngine(init: EngineInit): Promise<Engine> {
       if (!motion?.settings.frozen) motion?.look(x, y);
     },
     pointer(sample) {
-      if (motion?.settings.frozen || motion?.settings.cue) return;
+      if (motion?.settings.frozen || motion?.settings.cue || motion?.dive) return;
       if (motion) {
         // Preserve the grab point even when moves arrive faster than frames.
         const { spanX, spanY } = framing(cssWidth, cssHeight);
@@ -362,7 +386,7 @@ export async function createEngine(init: EngineInit): Promise<Engine> {
     configure(settings) {
       if (!motion) return;
       if (settings.cue !== motion.settings.cue) strength = 0;
-      if (settings.frozen || settings.replay !== motion.settings.replay || settings.cue !== motion.settings.cue) {
+      if (settings.frozen || settings.study !== motion.settings.study || settings.replay !== motion.settings.replay || settings.cue !== motion.settings.cue) {
         active = false;
         lastTouch = null;
         pending = null;

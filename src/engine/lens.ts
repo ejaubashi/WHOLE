@@ -25,6 +25,7 @@ export function createLens(view: View, fluid: Fluid | null, fluidRadius: number,
   const lake = createLake(view, maps);
   const { weather } = lake;
   const shards = createShards();
+  const descent = uniform(0);
   const opacity = uniform(1);
   const word = uniform(new THREE.Vector2());
   const portrait = uniform(0);
@@ -81,7 +82,7 @@ export function createLens(view: View, fluid: Fluid | null, fluidRadius: number,
     };
 
     If(weather.active.greaterThan(0), () => {
-      result.assign(ball(local, fill.mul(0.13)));
+      result.assign(ball(local.add(vec2(0, descent)), fill.mul(0.13)));
     }).ElseIf(lake.night.greaterThan(0), () => {
       result.assign(ball(local, fill.mul(0.442)));
     }).ElseIf(warm.greaterThan(0), () => {
@@ -247,7 +248,9 @@ export function createLens(view: View, fluid: Fluid | null, fluidRadius: number,
     const angle = ((shot?.azimuth ?? motion.settings.angle) - motion.sunOffset * motion.warm * 80) * Math.PI / 180;
     light.value.set(Math.cos(angle), Math.sin(angle));
     portrait.value = Math.max(0, Math.min(1, (spanY - spanX) * 0.85));
-    opacity.value = motion.ink;
+    const dive = motion.dive;
+    opacity.value = motion.ink * (dive?.title ?? 1);
+    descent.value = (dive?.tracking ?? 0) * spanY;
     word.value.set(Math.min(wordWidth, letterAspect * 0.7), Math.min(0.7, wordWidth / letterAspect));
     const x = shot ? shot.pan : motion.shiftX + motion.lookX * 0.023;
     const y = (shot ? 0 : motion.shiftY) + Math.sin(motion.seconds * 0.73) * 0.023;
@@ -258,12 +261,13 @@ export function createLens(view: View, fluid: Fluid | null, fluidRadius: number,
     fill.value = pour.size;
     squash.value = pour.squash;
     stream.value.set(pour.head, pour.tail, pour.stream);
-    beads.value = pour.beads;
-    if (motion.study.word === 'Storm') shards.update(motion, frame, x, y, pour.size);
+    const fragments = dive?.fragments ?? 1;
+    beads.value = pour.beads * fragments;
+    if (motion.study.word === 'Storm' && fragments > 0) shards.update(motion, frame, x, y, pour.size * fragments);
   }
 
   return {
-    fragment: surfaceFragment, composite, update, shards,
+    fragment: surfaceFragment, composite, update, shards, noise: lake.noise,
     dispose() {
       lake.dispose();
       shards.dispose();

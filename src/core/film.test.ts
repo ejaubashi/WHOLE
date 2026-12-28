@@ -1,21 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { CUT_SECONDS, DURATION, filmAt, SHOT_SECONDS, STUDIES, timecode } from './film';
+import { CENTRE_Y, CUT_SECONDS, DIVE_END, DIVE_LEAD, DIVE_TIME, DURATION, filmAt, SHOT_SECONDS, STUDIES, timecode } from './film';
 import { POUR_SECONDS, StudioMotion, SUN_START } from './studio';
 
 const settings = { study: STUDIES[2], word: 'Rain', frozen: false, angle: SUN_START, replay: 0 };
 
 describe('film', () => {
-  it('starts on Whole, hides each cut at the peak of the move and finishes on Storm', () => {
+  it('starts on Whole, hides each cut at the peak of the move and finishes on Abyss', () => {
     expect(filmAt(-1)).toMatchObject({ study: STUDIES[0], local: 0, passage: 0 });
     for (let i = 1; i < STUDIES.length; i++) {
       const cut = SHOT_SECONDS * i;
       expect(filmAt(cut - 0.001).study).toBe(STUDIES[i - 1]);
-      expect(filmAt(cut - 0.001).passage).toBeCloseTo(1);
-      expect(filmAt(cut)).toMatchObject({ study: STUDIES[i], local: 0, passage: 1 });
+      const passage = cut === DIVE_TIME ? 0 : 1;
+      expect(filmAt(cut - 0.001).passage).toBeCloseTo(passage);
+      expect(filmAt(cut)).toMatchObject({ study: STUDIES[i], local: 0, passage });
       expect(filmAt(cut + CUT_SECONDS).passage).toBeCloseTo(0);
     }
     expect(filmAt(DURATION + 5)).toMatchObject({ study: STUDIES.at(-1), passage: 0, complete: true, bloom: 1 });
-    expect(timecode(DURATION)).toBe('0:54');
+    expect(timecode(DURATION)).toBe('1:03');
     expect(timecode(6.99)).toBe('0:06');
   });
 
@@ -37,7 +38,7 @@ describe('film', () => {
     expect(m.seconds).toBe(15);
     m.advance(100);
     expect(m.seconds).toBe(DURATION);
-    expect(m.word).toBe('Storm');
+    expect(m.word).toBe('Abyss');
     m.configure({ ...settings, frozen: true });
     expect(m.shot).toBeNull();
     expect(m.study).toBe(settings.study);
@@ -88,5 +89,74 @@ describe('interactive scenes', () => {
     }
     expect(m.waves.map(({ x }) => x)).toEqual([3, 2, 1]);
     expect(m.waves.map(({ start }) => start)).toEqual([0.75, 0.5, 0.25]);
+  });
+});
+
+describe('the dive', () => {
+  const storm = { ...settings, study: STUDIES[5], word: 'Storm' };
+  const abyss = { ...settings, study: STUDIES[6], word: 'Deep' };
+
+  it('aligns the descending drop, lake and waterline at the chapter change', () => {
+    expect(filmAt(DIVE_TIME - DIVE_LEAD - 0.01).dive).toBeNull();
+    expect(filmAt(DIVE_TIME - 1.8).dive?.strikeAge).toBeCloseTo(0);
+    expect(filmAt(DIVE_TIME - 1).dive?.lake).toBeGreaterThan(CENTRE_Y);
+    expect(filmAt(DIVE_TIME - 0.001).azimuth).toBeCloseTo(filmAt(DIVE_TIME).azimuth);
+    expect(filmAt(DIVE_TIME).dive).toMatchObject({
+      lake: CENTRE_Y, boundary: CENTRE_Y, title: 0, fragments: 0, phase: 'surface',
+    });
+    expect(filmAt(DIVE_TIME + 1).dive).toMatchObject({ submerged: true, phase: 'below' });
+    expect(filmAt(DIVE_TIME + DIVE_END + 0.01).dive).toBeNull();
+  });
+
+  it('freezes during freefall, crosses once and replays with the custom word', () => {
+    const m = new StudioMotion(storm);
+    m.advance(5);
+    m.configure(abyss);
+    m.advance(0.65);
+    const held = m.dive;
+    expect(held?.phase).toBe('fall');
+    m.configure({ ...abyss, frozen: true });
+    m.advance(5);
+    expect(m.dive).toEqual(held);
+    expect(m.study).toBe(storm.study);
+    m.configure(abyss);
+    m.advance(DIVE_LEAD - 0.65);
+    expect(m.passage).toBe(0);
+    expect(m.dive?.phase).toBe('surface');
+    expect(m.word).toBe('Deep');
+    m.advance(DIVE_END);
+    expect(m.dive).toBeNull();
+    m.configure({ ...abyss, replay: 1 });
+    expect(m.study).toBe(storm.study);
+    expect(m.dive?.phase).toBe('fall');
+    m.advance(DIVE_LEAD + 1);
+    expect(m.dive?.phase).toBe('below');
+    expect(m.word).toBe('Deep');
+  });
+
+  it('preserves the position of airborne glass when Dive interrupts a strike', () => {
+    const m = new StudioMotion(storm);
+    m.advance(2.2);
+    const inFlight = m.strike;
+    expect(inFlight.flight).toBeGreaterThan(0.6);
+    m.configure(abyss);
+    expect(m.strike.flight).toBeCloseTo(inFlight.flight);
+    expect(m.strike.fall).toBeCloseTo(inFlight.fall);
+    m.advance(4.5);
+    expect(m.study).toBe(abyss.study);
+  });
+
+  it('skips the dive in still mode and accepts directional input after resuming', () => {
+    const m = new StudioMotion({ ...storm, frozen: true });
+    m.configure({ ...abyss, frozen: true });
+    expect(m.dive).toBeNull();
+    expect(m.study).toBe(abyss.study);
+    m.configure(abyss);
+    m.touch(0.24, 0, true);
+    m.advance(0.15);
+    expect(m.shiftX).toBeGreaterThan(0.1);
+    m.touch(0, 0, false);
+    m.advance(4);
+    expect(m.shiftX).toBeCloseTo(0, 4);
   });
 });

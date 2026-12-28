@@ -81,7 +81,7 @@
   filter: blur(6px);
   opacity: 0.62;
 }
-:is([data-scene=Orbit],[data-scene=Storm]) .first-word { background: #060c20 !important; color: #fff; }
+:is([data-scene=Orbit],[data-scene=Storm],[data-scene=Abyss]) .first-word { background: #060c20 !important; color: #fff; }
 .poster { object-fit: cover; object-position: 50% 41.5%; }
 .studio::before {
   content: "";
@@ -139,18 +139,26 @@
   border-radius: 50%;
   transition: background 180ms, color 180ms, border-color 180ms;
 }
-.studio:has([data-study=Orbit],[data-study=Storm]) .mast,
-.studio:is([data-scene=Orbit],[data-scene=Storm]):not(:has([data-study])) .mast,
+.studio:has([data-study=Orbit],[data-study=Storm],[data-study=Abyss]) .mast,
+.studio:is([data-scene=Orbit],[data-scene=Storm],[data-scene=Abyss]):not(:has([data-study])) .mast,
 .controls, .transport {
   color: #fff;
   --line: rgb(255 255 255 / 45%);
 }
-.studio:has([data-study=Orbit],[data-study=Storm])::before,
-.studio:is([data-scene=Orbit],[data-scene=Storm]):not(:has([data-study]))::before {
+.studio:has([data-study=Orbit],[data-study=Storm],[data-study=Abyss])::before,
+.studio:is([data-scene=Orbit],[data-scene=Storm],[data-scene=Abyss]):not(:has([data-study]))::before {
   background: linear-gradient(180deg, #010414b8, transparent 22%), linear-gradient(0deg, #010414d9, transparent 32%);
 }
 .controls, .transport { bottom: max(env(safe-area-inset-bottom), clamp(26px, 5.2vh, 65px)); height: 60px; }
 .controls .hint { gap: 10px; font-size: 14px; pointer-events: none; }
+.studio .dive-button {
+  background: #e6faff;
+  color: #061928;
+  border-radius: 30px;
+  padding-inline: 17px;
+  font-weight: 600;
+}
+.dive-button svg { transform: rotate(90deg); }
 .pager { gap: 10px; margin-left: auto; }
 .count { font-variant-numeric: tabular-nums; gap: 10px; font-size: 14px; margin-right: 12px; }
 .slash, .total { color: #ffffffc9; }
@@ -309,7 +317,10 @@
   .pager { gap: 6px; }
   .count { font-size: 13px; margin-right: 4px; gap: 6px; }
 }
-@media (max-width: 930px) {
+@media (min-width: 801px) and (max-width: 1310px) {
+  .scenes nav { grid-template-columns: repeat(4, 1fr); }
+}
+@media (max-width: 800px) {
   .studio .scenes { width: min(440px, 94vw); }
   .scenes nav { grid-template-columns: 1fr; gap: 16px; margin-top: 20px; }
   .scenes a { flex-direction: row; align-items: center; justify-content: flex-start; }
@@ -327,6 +338,7 @@
   .exit-film { margin-left: auto; }
 }
 @media (max-width: 580px) {
+  .pager:has(.dive-button) .count { display: none; }
   .utilities { gap: 2px; }
   .utilities > .round, .about-button svg, .play-film span { display: none; }
   .studio .brand { font-size: 17px; }

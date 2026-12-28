@@ -1,5 +1,5 @@
-import { strikeAt } from './storm';
-import { CENTRE_Y, CUT_SECONDS, DURATION, filmAt, smooth, STUDIES, type Study } from './film';
+import { RECALL_END, strikeAt } from './storm';
+import { CENTRE_Y, CUT_SECONDS, DIVE_END, DIVE_LEAD, DURATION, diveAt, filmAt, smooth, STUDIES, type Study } from './film';
 
 export function studyAt(path: string) {
   return STUDIES.find((study) => study.path === path || study.path === path + '/') ?? STUDIES[0];
@@ -58,6 +58,7 @@ export class StudioMotion {
   seconds: number;
   study: Study;
   private crossing = CUT_SECONDS;
+  private diving = false;
   private impact = -Infinity;
   private stormStart = 0;
   wind = 0;
@@ -74,13 +75,30 @@ export class StudioMotion {
     return this.settings.cue ? filmAt(this.seconds) : null;
   }
 
-  get strike() {
-    if (this.shot) return strikeAt(this.shot.local - 3.2);
+  get dive() {
+    if (this.settings.cue) return this.shot!.dive;
+    return this.diving ? diveAt(this.crossing) : null;
+  }
+
+  private get stormAge() {
     const origin = Number.isFinite(this.impact) ? this.impact : this.stormStart + 1.65;
-    return strikeAt((this.seconds - origin) % 7);
+    return (this.seconds - origin) % 7;
+  }
+
+  get strike() {
+    // When Dive interrupts a strike, finish gathering the pieces before
+    // the final bolt. This avoids snapping the glass back into place.
+    if (this.diving && this.crossing < -DIVE_LEAD) {
+      return strikeAt(RECALL_END + (this.crossing + DIVE_LEAD) * 2.5);
+    }
+    const dive = this.dive;
+    if (dive) return strikeAt(dive.strikeAge, true);
+    if (this.shot) return strikeAt(this.shot.local - 3.2);
+    return strikeAt(this.stormAge);
   }
 
   get passage() {
+    if (this.diving) return 0;
     return this.shot?.passage ?? (1 - smooth(0, CUT_SECONDS, Math.abs(this.crossing)));
   }
 
@@ -115,14 +133,29 @@ export class StudioMotion {
     }
     const change = next.study !== this.settings.study;
     if (next.frozen || seeking || restart || change) this.touch(0, 0, false);
-    if (change) this.crossing = -CUT_SECONDS;
     if (change || seeking || restart) {
+      this.diving = change && !next.frozen && !seeking && !restart &&
+        this.study.word === 'Storm' && next.study.word === 'Abyss';
+      if (change) this.crossing = -CUT_SECONDS;
+      if (this.diving) {
+        const recall = this.stormAge >= 0 ? Math.max(0, RECALL_END - this.stormAge) / 2.5 : 0;
+        this.crossing = -DIVE_LEAD - recall;
+      }
       this.impact = -Infinity;
       this.wind = 0;
       this.stormStart = this.seconds - (next.frozen ? POUR_SECONDS : 0);
     }
     this.settings = next;
-    if (next.frozen || seeking || restart) {
+    if (restart && next.study.word === 'Abyss' && !next.frozen && !next.cue) {
+      this.study = studyAt('/storm/');
+      this.word = this.study.word;
+      this.ink = 1;
+      this.seconds = POUR_SECONDS;
+      this.diving = true;
+      this.crossing = -DIVE_LEAD;
+      return;
+    }
+    if ((next.frozen && !this.diving) || seeking || restart) {
       this.study = this.shot?.study ?? next.study;
       this.word = this.shot?.study.word ?? next.word;
       this.crossing = CUT_SECONDS;
@@ -149,6 +182,11 @@ export class StudioMotion {
         this.impact = this.seconds;
       }
     }
+    if (this.study.word === 'Abyss') {
+      this.pullX = 0.52 * Math.tanh(x * 1.8);
+      this.pullY = 0.32 * Math.tanh(y * 2.4);
+      return;
+    }
     if (this.study.word === 'Storm') this.wind = Math.tanh(x * 2);
     if (this.study.word === 'Orbit') this.tilt = Math.atan2(y, Math.max(0.12, Math.abs(x))) * Math.sign(x || 1);
     if (this.study.word === 'Light') this.sunOffset = Math.tanh(x * 1.6);
@@ -166,7 +204,8 @@ export class StudioMotion {
       return;
     }
     this.seconds += dt;
-    this.crossing = Math.min(CUT_SECONDS, this.crossing + dt);
+    this.crossing = Math.min(this.diving ? DIVE_END : CUT_SECONDS, this.crossing + dt);
+    if (this.crossing >= DIVE_END) this.diving = false;
     if (this.crossing >= 0 && this.study !== study) {
       this.study = study;
       if (study.word === 'Storm') this.stormStart = this.seconds;
