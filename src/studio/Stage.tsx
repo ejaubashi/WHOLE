@@ -22,13 +22,6 @@ const keys = new Map<string, readonly [number, number]>([
   ['ArrowUp', [0, 0.24]], ['ArrowDown', [0, -0.24]],
 ]);
 
-async function loadSky(name: string) {
-  const image = new window.Image();
-  image.src = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ''}/${name}.webp`;
-  await image.decode();
-  return image;
-}
-
 export function Stage({ settings, status, onStatus, onTime }: Props) {
   const router = useRouter();
   const wheel = useRef({ sum: 0, last: 0, lockedUntil: 0 });
@@ -62,12 +55,8 @@ export function Stage({ settings, status, onStatus, onTime }: Props) {
     }
 
     async function start(target: HTMLDivElement) {
-      const [{ createEngine }, panorama, clouds, canyon, midnight] = await Promise.all([
+      const [{ createEngine }] = await Promise.all([
         import('@/engine/createEngine'),
-        loadSky('alpine'),
-        loadSky('tempest'),
-        loadSky('canyon'),
-        loadSky('midnight'),
         document.fonts.load('500 48px "Bodoni Moda"'),
       ]);
       if (cancelled) return;
@@ -91,7 +80,7 @@ export function Stage({ settings, status, onStatus, onTime }: Props) {
         },
         studio: {
           settings: current(),
-          panorama, clouds, canyon, midnight, lightning: createLightning(),
+          lightning: createLightning(),
           lettering: createLettering(),
           onError: fail,
           onDraw(seconds, scene, dive, rise) {

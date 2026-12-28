@@ -1,6 +1,6 @@
 type Point = [number, number];
 
-// Bake once per canvas. The lake shader steers and reflects the same
+// Bake once per canvas. The wind steers the
 // discharge, with separate falloff for the blue halo and white core.
 export function createLightning() {
   const canvas = document.createElement('canvas');

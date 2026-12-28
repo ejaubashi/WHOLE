@@ -150,7 +150,7 @@ export function Studio({ children }: { children: ReactNode }) {
               </button>
             </div>
             <h2 id="about-title">Whole</h2>
-            <p>One drop of liquid glass moves through eight scenes. Follow it from the first light on the lake to the northern lights above it.</p>
+            <p>A ribbon of liquid glass takes eight forms. Turn the light, open the folds and follow it from daylight into the dark.</p>
             {status === 'poster' ? <p>This browser is showing stills from all {STUDIES.length} scenes.</p> : (
               <ul>
                 <li><Icon name="drag" /><span>{study.gesture}. You can also focus the sculpture and hold an arrow key.</span></li>

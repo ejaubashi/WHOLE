@@ -1,11 +1,12 @@
 import * as THREE from 'three/webgpu';
 import {
-  Fn, If, clamp, cos, dot, exp, float, fwidth, length, max, mix, normalLocal, normalView, normalize,
-  positionLocal, positionView, pow, reflect, screenCoordinate, sin, smoothstep, texture, uniform, uv, vec2, vec3, vec4,
+  Fn, If, clamp, cos, dot, exp, fwidth, length, max, mix, normalView, normalize,
+  positionView, pow, reflect, screenCoordinate, sin, smoothstep, texture, uniform, uv, vec2, vec3, vec4,
 } from 'three/tsl';
-import { CENTRE_Y, HORIZON } from '@/core/film';
+import { CENTRE_Y } from '@/core/film';
 import { framing, pourAt, type StudioMotion } from '@/core/studio';
-import { lightLeak } from './lake';
+import { lightLeak } from './studioLight';
+import { ribbonGeometry } from './sculpture';
 import { createPolarSky } from './polarSky';
 import { createStarlight } from './starlight';
 import type { View } from './view';
@@ -18,7 +19,7 @@ const pearl = vec3(0.91, 1, 0.99);
 const mint = vec3(0.14, 1, 0.74);
 const lilac = vec3(0.86, 0.5, 1);
 
-export function createAurora(view: View, panorama: THREE.Texture, lettering: THREE.Texture, noise: THREE.Texture, surface: THREE.Texture) {
+export function createAurora(view: View, lettering: THREE.Texture, noise: THREE.Texture, surface: THREE.Texture) {
   const { time: t, aspect } = view;
   const span = uniform(new THREE.Vector2());
   const word = uniform(new THREE.Vector2());
@@ -29,49 +30,27 @@ export function createAurora(view: View, panorama: THREE.Texture, lettering: THR
   const power = uniform(0);
   const opacity = uniform(1);
   const lift = uniform(0);
-  const sky = createPolarSky(view, panorama, noise, steer, power);
+  const sky = createPolarSky(view, steer, power);
   const sparks = createStarlight();
 
-  // A trefoil has a single continuous surface. A wave travels along the
-  // tube, changing its thickness as the sculpture turns. Store the depth
-  // relative to the lettering plane so the word passes through its loops.
+  // Signed depth relative to the lettering plane lets the title
+  // pass through the two loops of the ribbon.
   const scene = new THREE.Scene();
   const camera = new THREE.OrthographicCamera();
   camera.position.z = 6;
-  const geometry = new THREE.TorusKnotGeometry(0.35, 0.088, 288, 32, 2, 3);
+  const geometry = ribbonGeometry('silk');
   const material = new THREE.NodeMaterial();
-  const swell = sin(uv().x.mul(6 * Math.PI).sub(t.mul(1.35))).mul(0.017);
-  material.positionNode = positionLocal.add(normalLocal.mul(swell));
   material.fragmentNode = vec4(normalView, positionView.z.add(6));
-  const knot = new THREE.Mesh(geometry, material);
-  scene.add(knot);
+  const ribbon = new THREE.Mesh(geometry, material);
+  scene.add(ribbon);
 
   function inkAt(p: V2) {
     return texture(lettering, p.div(vec2(word.x, word.y.negate())).add(0.5)).r.mul(opacity);
   }
   const noiseAt = (p: V2) => texture(noise, p).rg.sub(0.5);
 
-  function project() {
-    const st = uv().toVar();
-    const horizon = zoom.mul(HORIZON - CENTRE_Y).add(CENTRE_Y).add(lift.mul(0.18));
-    const depth = st.y.sub(horizon).div(max(0.12, float(1).sub(horizon))).clamp(0, 1).toVar();
-    const slope = vec2(0).toVar();
-    If(depth.greaterThan(0), () => {
-      const z = float(1).div(depth.add(0.12));
-      const plane = vec2(st.x.sub(0.5).mul(aspect).mul(z), z);
-      const swell = noiseAt(plane.mul(vec2(0.025, 0.097)).add(t.mul(vec2(0.009, -0.015))));
-      const ripples = noiseAt(plane.mul(vec2(0.116, 0.55)).sub(t.mul(vec2(0.008, 0.023))));
-      const facet = noiseAt(plane.mul(vec2(0.48, 1.43)).add(t.mul(0.028)));
-      slope.assign(swell.add(ripples.mul(0.65)).add(facet.mul(0.32)));
-      st.y.assign(horizon.sub(depth.mul(0.51)));
-      st.addAssign(slope.mul(vec2(0.024, 0.085)).mul(depth.add(0.013)));
-    });
-    const source = st.sub(centre).sub(vec2(0, lift.mul(0.18))).div(zoom).add(centre);
-    return { source, slope, depth };
-  }
-
   const fragment = Fn(() => {
-    const { source, slope, depth } = project();
+    const source = uv().sub(centre).sub(vec2(0, lift.mul(0.18))).div(zoom).add(centre);
     const world = source.sub(centre).mul(vec2(span.x, span.y.negate()));
     const bg = sky(source);
     const ink = inkAt(world);
@@ -100,10 +79,6 @@ export function createAurora(view: View, panorama: THREE.Texture, lettering: THR
       const woven = mix(glass, pearl, ink.mul(facing.mul(0.65).oneMinus()));
       color.assign(mix(color, woven, coverage));
     });
-    const water = smoothstep(0, 0.003, depth);
-    const reflection = color.mul(mix(vec3(0.85, 0.94, 0.98), vec3(0.42, 0.58, 0.69), depth));
-    const shine = smoothstep(0.46, 0.88, slope.y).mul(glow(source.x.sub(0.5).mul(6)));
-    color.assign(mix(color, reflection.add(slope.y.mul(0.04)).add(mint.mul(shine).mul(0.29)), water));
     const edge = uv().sub(0.5);
     color.mulAssign(dot(edge, edge).mul(0.38).oneMinus());
     color.addAssign(noiseAt(screenCoordinate.xy.div(256)).x.mul(0.018));
@@ -132,12 +107,13 @@ export function createAurora(view: View, panorama: THREE.Texture, lettering: THR
     camera.top = CENTRE_Y * spanY;
     camera.bottom = camera.top - spanY;
     camera.updateProjectionMatrix();
-    knot.rotation.set(
+    ribbon.morphTargetInfluences![0] = 0.5 + 0.5 * Math.sin(seconds * 0.73);
+    ribbon.rotation.set(
       Math.sin(seconds * 0.52) * 0.39 - y * 0.65 - lift.value * 1.7,
-      seconds * 0.21 + x * 1.14, 0.45 + seconds * 0.18 + lift.value * 2.4,
+      Math.sin(seconds * 0.38) * 0.46 + x * 1.14, 0.63 + 0.24 * Math.sin(seconds * 0.36) + lift.value * 2.4,
     );
-    knot.position.set(x * 0.185, y * 0.11 + Math.sin(seconds * 0.94) * 0.024, 0);
-    knot.scale.setScalar(Math.max(0.001, size) * Math.min(1, 0.81 + 0.19 * width / height));
+    ribbon.position.set(x * 0.185, y * 0.11 + Math.sin(seconds * 0.94) * 0.024, 0);
+    ribbon.scale.setScalar(Math.max(0.001, size) * Math.min(1, 0.81 + 0.19 * width / height));
     sparks.update(motion);
   }
 

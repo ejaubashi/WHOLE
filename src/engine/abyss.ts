@@ -5,8 +5,8 @@ import {
 } from 'three/tsl';
 import { CENTRE_Y } from '@/core/film';
 import { framing, pourAt, type StudioMotion } from '@/core/studio';
-import { jelly, shoal } from './jelly';
-import { lightLeak } from './lake';
+import { jelly } from './jelly';
+import { lightLeak } from './studioLight';
 import type { View } from './view';
 
 type F = THREE.Node<'float'>;
@@ -14,7 +14,7 @@ type V2 = THREE.Node<'vec2'>;
 const glow = (x: F) => exp(x.mul(x).negate());
 const pearl = vec3(0.79, 0.98, 1);
 
-export function createAbyss(view: View, canyon: THREE.Texture, lettering: THREE.Texture, noise: THREE.Texture) {
+export function createAbyss(view: View, lettering: THREE.Texture, noise: THREE.Texture) {
   const { time: t, aspect } = view;
   const span = uniform(new THREE.Vector2());
   const shift = uniform(new THREE.Vector2());
@@ -64,12 +64,11 @@ export function createAbyss(view: View, canyon: THREE.Texture, lettering: THREE.
     const p = world.sub(shift);
     const plane = st.sub(0.5).mul(vec2(aspect, 1));
     const focus = max(reveal.oneMinus(), ascent);
-    const coord = st.sub(0.5).div(focus.mul(0.48).add(1.035)).add(0.5)
-      .add(vec2(flow.mul(0.012), focus.mul(-0.125)));
-    const water = texture(canyon, coord).rgb.mul(vec3(0.73, 0.86, 0.99));
-    const radiance = shafts(st).mul(ascent.mul(0.65).add(1));
+    const halo = glow(length(plane.add(vec2(flow.mul(0.055), 0.16))).mul(3.8));
+    const water = vec3(0.013, 0.034, 0.074).add(vec3(0.014, 0.115, 0.18).mul(halo));
+    const radiance = shafts(st).mul(ascent.mul(0.65).add(0.23));
     const polarLight = vec3(0.01, 0.39, 0.24).mul(ascent).mul(exp(st.y.mul(-2.7)));
-    const color = water.add(radiance).add(polarLight).add(shoal(world, t, flow).mul(reveal)).toVar();
+    const color = water.add(radiance).add(polarLight).toVar();
 
     const creature = jelly(p.div(max(reveal, 0.001)), t, flow, sun.sub(0.5), power);
     const ripple = vec2(sin(world.y.mul(18).add(t)), cos(world.x.mul(12).sub(t))).mul(0.004);
@@ -79,7 +78,7 @@ export function createAbyss(view: View, canyon: THREE.Texture, lettering: THREE.
     color.addAssign(creature.emission.div(creature.emission.mul(0.38).add(1)).mul(reveal).mul(ink.mul(0.76).oneMinus()));
 
     const particles = snow(plane, 23, focus).mul(0.58).add(snow(plane, 8, focus).mul(0.86));
-    color.addAssign(pearl.mul(particles));
+    color.addAssign(pearl.mul(particles).mul(focus.mul(0.77).add(0.09)));
     // Both passes are live as the lens crosses the surface. Keep a little
     // aerated water on the bright edge of the moving mask.
     const swell = noiseAt(vec2(plane.x.mul(0.036), t.mul(0.038)));

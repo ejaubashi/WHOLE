@@ -1,12 +1,12 @@
 import * as THREE from 'three/webgpu';
 import {
-  Fn, If, clamp, cos, dot, exp, float, fwidth, max, min, mix, normalize, pow,
+  Fn, If, clamp, cos, dot, exp, float, fwidth, length, max, mix, normalize, pow,
   reflect, sin, smoothstep, sqrt, texture, uniform, uv, vec2, vec3, vec4,
 } from 'three/tsl';
 import { framing, pourAt, type StudioMotion } from '@/core/studio';
-import { ball, flower, halo } from './forms';
+import { createSculpture } from './sculpture';
 import { createShards } from './shards';
-import { createLake, type SkyMaps } from './lake';
+import { createStudioLight } from './studioLight';
 import type { Fluid } from './fluid';
 import type { View } from './view';
 
@@ -18,19 +18,21 @@ const sq = (v: F) => v.mul(v);
 const bell = (v: F) => exp(sq(v).negate());
 const radius = 0.6;
 
-// The orthographic studio maps a folded sheet of rays into the simulation.
-// Differentiate the mapping before tracing, so normals follow the folds even
-// on WebGL, where the source is an analytic sphere instead of a density field.
-export function createLens(view: View, fluid: Fluid | null, fluidRadius: number, lettering: THREE.Texture, surface: THREE.Texture, maps: SkyMaps) {
-  const lake = createLake(view, maps);
-  const { weather } = lake;
+function ball(point: V2, radius: F) {
+  const d = sq(radius).sub(dot(point, point));
+  return vec4(normalize(vec3(point, sqrt(max(d, 1e-8)))), d);
+}
+
+export function createLens(view: View, fluid: Fluid | null, fluidRadius: number, lettering: THREE.Texture, surface: THREE.Texture, lightning: THREE.Texture) {
+  const studio = createStudioLight(view, lightning);
+  const sculpture = createSculpture();
+  const { weather, solar: light } = studio;
   const shards = createShards();
   const descent = uniform(0);
   const opacity = uniform(1);
   const word = uniform(new THREE.Vector2());
   const portrait = uniform(0);
   const shift = uniform(new THREE.Vector2());
-  const light = uniform(new THREE.Vector2());
   const warm = uniform(0);
   const touchMode = uniform(0);
   const fill = uniform(1);
@@ -40,41 +42,23 @@ export function createLens(view: View, fluid: Fluid | null, fluidRadius: number,
   const t = view.time;
 
   const surfaceFragment = Fn(() => {
-    const p = lake.plane(uv()).toVar();
+    const p = studio.plane(uv()).toVar();
     const local = p.sub(shift);
-    const size = vec2(
-      float(1.11).add(squash).sub(touchMode.mul(0.13)),
-      float(0.93).sub(squash).sub(touchMode.mul(0.15)),
-    ).mul(vec2(float(1).sub(portrait.mul(0.23)), float(1).add(portrait.mul(0.24)))).mul(fill);
+    // A satellite of live liquid in Whole becomes the core of Touch.
+    const size = vec2(squash.add(1), squash.oneMinus()).mul(touchMode.mul(0.27).add(0.173)).mul(fill);
+    const orbit = vec2(cos(t.mul(0.48)).mul(0.065).add(0.745), sin(t.mul(0.7)).mul(0.056).add(0.52));
+    const offset = orbit.mul(touchMode.oneMinus()).mul(beads);
     const brush = p.sub(view.pointerOrigin.xy);
     const pressure = exp(dot(brush, brush).mul(-11)).mul(view.pointerStrength);
-    const v = local.div(size).add(brush.mul(pressure).mul(1.6)).toVar();
+    const v = local.sub(offset).div(size).add(brush.mul(pressure).mul(1.6)).toVar();
     const x = v.x;
     const y = v.y;
     const a = t.mul(0.48).sub(touchMode.mul(1.7));
-    const ax = y.mul(7.5).add(a).sub(0.9);
-    const ay = x.mul(7.9).sub(a).add(0.3);
-    const twist = x.mul(3.9).sub(y.mul(4.2)).add(a.mul(1.3));
-    const u = x.sub(y.mul(0.21)).add(sin(ax).mul(0.081)).add(cos(twist).mul(0.065));
-    const w = y.add(sin(ay).mul(0.072)).sub(cos(twist).mul(0.048));
-    const q = vec2(u, w).toVar();
-
-    // Explicit partials avoid 2x2 derivative steps in the specular highlights.
-    const ripple = x.mul(7.9).add(y.mul(4)).add(sin(ay)).add(a);
-    const fold = y.mul(6.7).sub(x.mul(3)).add(cos(ax)).sub(a.mul(1.4));
-    const crest = x.mul(14).sub(y.mul(8)).add(a.mul(1.3));
-    const dzdx = cos(ripple).mul(cos(ay).add(1)).mul(7.9 * 0.036)
-      .add(sin(fold).mul(3 * 0.046)).add(cos(crest).mul(14 * 0.009)).sub(brush.x.mul(pressure).mul(5));
-    const dzdy = cos(ripple).mul(4 * 0.036)
-      .sub(sin(fold).mul(float(6.7).sub(sin(ax).mul(7.5))).mul(0.046))
-      .sub(cos(crest).mul(8 * 0.009)).sub(brush.y.mul(pressure).mul(5));
-    const dx = vec3(float(1).sub(sin(twist).mul(3.9 * 0.065)),
-      cos(ay).mul(7.9 * 0.072).add(sin(twist).mul(3.9 * 0.048)), dzdx).mul(fill).div(size.x);
-    const dy = vec3(cos(ax).mul(7.5 * 0.081).sub(0.21).add(sin(twist).mul(4.2 * 0.065)),
-      float(1).sub(sin(twist).mul(4.2 * 0.048)), dzdy).mul(fill).div(size.y);
-
-    // Keep signed squared half-thickness through the resolution change.
-    // The zero crossing then survives bilinear filtering at the silhouette.
+    const ax = y.mul(7.5).add(a);
+    const ay = x.mul(7.9).sub(a);
+    const q = vec2(x.add(sin(ax).mul(0.03)), y.add(sin(ay).mul(0.036))).toVar();
+    const dx = vec3(1, cos(ay).mul(7.9 * 0.036), brush.x.mul(pressure).mul(-3));
+    const dy = vec3(cos(ax).mul(7.5 * 0.03), 1, brush.y.mul(pressure).mul(-3));
     const result = vec4(0, 0, 1, -0.002).toVar();
     const trace = (normal: V3, depthSquared: F) => {
       const n = normalize(vec3(dot(normal, dx), dot(normal, dy), normal.z.max(0.001)));
@@ -83,12 +67,12 @@ export function createLens(view: View, fluid: Fluid | null, fluidRadius: number,
 
     If(weather.active.greaterThan(0), () => {
       result.assign(ball(local.add(vec2(0, descent)), fill.mul(0.13)));
-    }).ElseIf(lake.night.greaterThan(0), () => {
-      result.assign(ball(local, fill.mul(0.442)));
+    }).ElseIf(studio.night.greaterThan(0), () => {
+      result.assign(ball(local, fill.mul(0.32)));
     }).ElseIf(warm.greaterThan(0), () => {
-      result.assign(halo(local, fill, t));
-    }).ElseIf(lake.pink.greaterThan(0), () => {
-      result.assign(flower(local, fill, t, lake.pulse));
+      result.assign(ball(local, fill.mul(0.128)));
+    }).ElseIf(studio.pink.greaterThan(0), () => {
+      result.assign(ball(local, fill.mul(0.142)));
     }).Else(() => {
       if (fluid) {
         const origin = vec3(q.mul(fluidRadius / radius), 2);
@@ -97,18 +81,6 @@ export function createLens(view: View, fluid: Fluid | null, fluidRadius: number,
       } else {
         const depth = float(radius * radius).sub(dot(q, q));
         trace(vec3(q, sqrt(max(0, depth))), depth);
-      }
-    });
-
-    If(touchMode.greaterThan(0), () => {
-      // A chain of small lenses separates from the rim in Touch.
-      const a = t.mul(0.32);
-      for (let i = 0; i < 10; i++) {
-        const phase = a.add(i * 2 * Math.PI / 10);
-        const position = vec2(cos(phase), sin(phase).mul(0.77))
-          .mul(sin(phase.mul(3).sub(t)).mul(0.089).add(0.84).add(lake.pulse.mul(0.1)));
-        const bead = ball(local.sub(position), beads.mul(0.038 + 0.011 * (i % 4)));
-        If(bead.a.greaterThan(result.a), () => { result.assign(bead); });
       }
     });
 
@@ -137,14 +109,13 @@ export function createLens(view: View, fluid: Fluid | null, fluidRadius: number,
       });
     };
     If(beads.greaterThan(0.01), () => {
-      drop(0.78, 0.46, 0.073, 0);
-      drop(0.87, 0.59, 0.023, 1);
-      drop(0.53, 0.66, 0.014, 3.2);
-      drop(-0.79, -0.39, 0.054, 2.2);
-      drop(-0.88, -0.47, 0.018, 2.9);
-      drop(-0.57, 0.55, 0.025, 5);
+      drop(-0.774, -0.45, 0.055, 2.2);
+      drop(-0.877, -0.53, 0.017, 2.9);
     });
-    return result;
+    // Clear empty normals so filtered length also carries edge coverage
+    // when the mesh pass and the analytic pass share the same target.
+    const aa = clamp(fwidth(result.a).mul(0.55), 0.000002, 0.002);
+    return vec4(result.rgb.mul(smoothstep(aa.negate(), aa, result.a)), max(0, result.a));
   });
 
   // Letter mask in object space. Sample each wavelength separately under the
@@ -156,88 +127,82 @@ export function createLens(view: View, fluid: Fluid | null, fluidRadius: number,
 
   const spectrum = (phase: F) => cos(phase.add(vec3(0, 2.1, 4.2))).mul(0.5).add(0.5);
   const composite = Fn(() => {
-    const projection = lake.project();
-    const p = lake.plane(projection.source).toVar();
-    const bg = lake.background(projection);
-    const paper = mix(vec3(0.043, 0.068, 0.104), vec3(0.963, 0.922, 0.82), lake.night);
-    const ink = mix(paper, vec3(0.92, 0.965, 1), weather.active);
-    const color = mix(bg, ink, inkAt(p)).toVar();
+    const projection = studio.project();
+    const p = studio.plane(projection.source).toVar();
+    const bg = studio.background(projection);
+    const ink = mix(vec3(0.041, 0.052, 0.075), vec3(0.976, 0.953, 0.918), max(studio.night, weather.active));
+    const letters = inkAt(p);
+    const color = mix(bg, ink, letters).toVar();
     const g = texture(surface, projection.source) as unknown as THREE.Node<'vec4'>;
-    const aa = clamp(fwidth(g.a).mul(0.63), 0.00001, 0.004);
-    const coverage = smoothstep(aa.negate(), aa, g.a);
-    If(g.a.greaterThan(aa.negate()), () => {
-      const n = normalize(g.rgb.add(vec3(0, 0, 1e-5))).toVar();
-      const depth = sqrt(max(0, g.a)).mul(2);
+    const coverage = smoothstep(0.06, 0.94, length(g.rgb));
+    If(coverage.greaterThan(0), () => {
+      const n = normalize(g.rgb).toVar();
+      const depth = g.a.div(length(g.rgb).max(0.01));
+      const mesh = smoothstep(0.6, 1, depth);
       const facing = clamp(n.z, 0, 1);
       const rim = facing.oneMinus();
-      const ray = normalize(vec3(p.mul(0.14), -1));
+      const ray = normalize(vec3(p.mul(0.12), -1));
       const r = reflect(ray, n).toVar();
       const sun = normalize(vec3(light, 0.56));
       const along = dot(r.xy, light);
       const side = r.x.mul(light.y).sub(r.y.mul(light.x));
-      const edge = pow(rim, 2);
-      const amount = min(word.y.mul(0.145), 0.083);
-      const bend = n.xy.mul(depth.mul(amount).negate());
-      const refraction = p.add(bend);
-      const split = bend.mul(float(0.064).add(edge.mul(0.29)));
-      const mask = vec3(inkAt(refraction.sub(split)), inkAt(refraction), inkAt(refraction.add(split)));
-      const beyond = lake.reflectedSky(r);
-      const through = mix(mix(bg, beyond, rim.mul(0.67).add(0.18)), ink, mask);
+      const bend = n.xy.mul(facing.mul(-0.115));
+      const mask = vec3(inkAt(p.add(bend.mul(0.91))), inkAt(p.add(bend)), inkAt(p.add(bend.mul(1.09))));
+      const clear = mix(bg, ink, mask);
+      const phase = n.x.mul(2.4).sub(n.y.mul(2.7)).add(facing.mul(3)).add(1.7).add(light.x);
+      const tint = spectrum(phase.add(rim.mul(8)).add(along.mul(2)));
+      const cold = mix(vec3(0.067, 0.202, 0.985), vec3(0.05, 0.72, 0.71), touchMode);
+      const metal = mix(cold, vec3(1, 0.55, 0.13), max(warm, studio.night));
+      const body = mix(metal, vec3(0.98, 0.28, 0.52), studio.pink);
 
-      const phase = n.x.mul(2.4).sub(n.y.mul(2.7)).add(depth.mul(3)).add(1.7)
-        .add(warm.mul(2.3)).sub(touchMode.mul(1.7)).add(light.x);
-      const tint = spectrum(phase);
-      const cold = mix(vec3(0.4, 0.7, 1), vec3(0.19, 0.98, 0.94), touchMode);
-      const body = mix(mix(cold, vec3(1, 0.61, 0.25), warm), vec3(1, 0.45, 0.75), lake.pink);
-      const glass = through.mul(mix(body, vec3(1), facing.mul(0.87))).toVar();
-      glass.subAssign(tint.oneMinus().mul(rim.mul(0.16)).mul(through));
-      glass.addAssign(tint.mul(0.05).mul(depth));
-
-      // Reflections of the white cyclorama, dark flags, a bank of strip lights
-      // and the small, very bright disc of the sun.
-      const sweep = r.z.add(side.mul(0.18)).add(sin(along.mul(5)).mul(0.13));
-      const contour = sweep.add(sin(p.x.mul(7).sub(p.y.mul(3)).add(t.mul(0.25))).mul(0.27));
-      const flags = bell(sweep.add(0.44).mul(13)).mul(0.78).add(bell(sweep.add(0.76).mul(45)).mul(0.85));
-      const film = mix(body, spectrum(phase.add(rim.mul(10)).add(along.mul(2))), 0.56);
-      const mirror = mix(vec3(0.12, 0.16, 0.24), vec3(1), smoothstep(-0.95, 0.68, along)).mul(0.74)
-        .add(film.mul(0.37)).mul(flags.oneMinus());
-      glass.assign(mix(glass, mirror, smoothstep(0.04, 0.86, rim)));
-      const band = sweep.add(0.29).add(side.mul(0.34));
-      glass.subAssign(film.oneMinus().mul(bell(band.mul(6))).mul(0.38));
-      glass.addAssign(film.mul(bell(band.add(0.14).mul(16))).mul(0.62));
-      // A secondary, inverted image near the critical angle carries the
-      // silhouettes into the rim. Dispersive fringes follow the same fold.
-      const internal = inkAt(p.sub(n.xy.mul(depth).mul(0.63)));
-      const arc = contour.add(0.32);
-      const flash = bell(arc.mul(8)).mul(smoothstep(-0.78, 0.39, side));
-      glass.mulAssign(float(1).sub(internal.mul(bell(sweep.add(0.56).mul(5))).mul(0.68)));
-      glass.addAssign(vec3(1, 0.66, 0.36).mul(flash).mul(0.54));
-      glass.subAssign(vec3(0, 0.24, 0.58).mul(bell(arc.sub(0.13).mul(11))).mul(smoothstep(-0.7, 0.75, side)));
-      const box = smoothstep(0.79, 0.84, along).mul(smoothstep(-0.24, -0.2, sweep));
-      const line = bell(sweep.add(0.59).mul(54)).add(bell(sweep.add(0.94).mul(85)));
-      const sparkle = pow(max(dot(r, sun), 0), 475);
+      // Two flags and a strip of light reflected across the rolled section.
+      const sweep = r.z.add(side.mul(0.31)).add(sin(along.mul(4.3)).mul(0.16));
+      const arc = sweep.add(sin(p.x.mul(5).sub(p.y.mul(3)).add(t.mul(0.33))).mul(0.23));
+      const accent = mix(body, tint, 0.16);
+      const shade = smoothstep(-0.82, 0.65, along.add(side.mul(0.46)));
+      const steel = mix(vec3(0.044, 0.064, 0.12), vec3(0.98, 0.99, 1), shade);
+      const mirror = mix(steel, accent, bell(arc.add(0.13).mul(1.95)).mul(0.92))
+        .add(accent.mul(0.12)).toVar();
+      const flags = bell(sweep.add(0.47).mul(11)).add(bell(sweep.add(0.77).mul(37)));
+      mirror.mulAssign(flags.mul(0.94).oneMinus());
+      const transmission = smoothstep(0.45, 0.98, facing).mul(0.68).add(0.06);
+      const glass = mix(mirror, clear.mul(mix(body, vec3(1), 0.82)), transmission).toVar();
+      const flame = bell(arc.add(0.34).mul(12)).mul(smoothstep(-0.05, 0.76, side));
+      glass.addAssign(vec3(1, 0.55, 0.22).mul(flame).mul(0.93));
+      glass.addAssign(tint.mul(bell(arc.add(0.59).mul(8))).mul(0.46));
+      const box = smoothstep(0.74, 0.85, along).mul(smoothstep(-0.29, -0.21, sweep));
+      const line = bell(sweep.add(0.59).mul(54)).add(bell(sweep.add(0.94).mul(82)));
+      const sparkle = pow(max(dot(r, sun), 0), 285);
       const window = bell(along.sub(0.65).sub(r.z.mul(0.22)).mul(40)).mul(smoothstep(0.2, 0.52, side));
-      const kick = bell(arc.add(0.39).mul(27)).mul(smoothstep(0.18, 0.75, side));
-      glass.addAssign(vec3(1, 0.88, 0.85).mul(window.add(kick).mul(0.88)));
-      glass.addAssign(box.mul(0.34).add(line.mul(0.56)).add(sparkle.mul(2.8)));
-      glass.assign(mix(glass, vec3(0.06, 0.08, 0.13), pow(rim, 7).mul(0.98)));
+      glass.addAssign(box.mul(0.45).add(line.mul(0.78)).add(sparkle.mul(2.8)).add(window.mul(0.8)));
+      glass.assign(mix(glass, vec3(0.037, 0.052, 0.105), pow(rim, 7)));
+
       If(weather.active.greaterThan(0), () => {
-        const base = mix(bg.mul(0.56), beyond, rim.mul(0.4).add(0.29)).mul(vec3(0.73, 0.88, 1));
-        const crystal = mix(base, ink, mask.mul(0.84));
         const bevel = smoothstep(0.004, 0.016, g.a).oneMinus();
         const glint = bell(along.sub(0.45).mul(13)).mul(0.16).add(pow(max(dot(r, sun), 0), 44));
         const sparkle = bevel.mul(0.43).add(pow(rim, 6)).add(glint).mul(weather.energy.add(0.94));
-        glass.assign(crystal.add(mix(vec3(0.67, 0.82, 1), tint, 0.35).mul(sparkle)));
+        glass.assign(mix(glass, clear, 0.63).add(mix(vec3(0.67, 0.82, 1), tint, 0.35).mul(sparkle)));
       });
-      const polar = normalize(n.xy.add(vec2(0.00001)));
-      const fire = pow(max(dot(polar, normalize(light)), 0), 9);
-      const eclipse = vec3(0.006, 0.01, 0.027).add(beyond.mul(0.12))
-        .add(mask.mul(vec3(0.44, 0.34, 0.23)).mul(facing))
-        .add(vec3(1, 0.61, 0.29).mul(pow(rim, 1.8)).mul(fire.mul(6).add(1.3)));
-      const planet = lake.night.mul(smoothstep(0.05, 0.13, depth));
-      color.assign(mix(color, mix(glass, eclipse, planet), coverage));
+      // The title runs through the sculpture. Rear folds disappear under
+      // solid ink while nearer folds refract each colour independently.
+      const behind = smoothstep(1.975, 2.025, depth).oneMinus().mul(mesh);
+      const legibility = mix(behind, float(1), studio.pink.mul(0.59).add(weather.active.mul(0.25)));
+      glass.assign(mix(glass, ink, letters.mul(legibility)));
+      If(studio.night.greaterThan(0), () => {
+        // A rear arc passes behind the sphere. Recover the planet normal
+        // analytically even where the ring has overwritten the first pass.
+        const disc = p.sub(shift).div(fill.mul(0.32));
+        const planet = sqrt(max(0, dot(disc, disc).oneMinus()));
+        const fire = pow(max(dot(normalize(disc.add(vec2(0.00001))), light), 0), 9);
+        const eclipse = vec3(0.025, 0.021, 0.038)
+          .add(letters.mul(vec3(0.63, 0.52, 0.35)).mul(planet))
+          .add(vec3(1, 0.61, 0.29).mul(pow(planet.oneMinus(), 1.8)).mul(fire.mul(6).add(1.3)));
+        const inside = smoothstep(0.98, 1.01, length(disc)).oneMinus();
+        glass.assign(mix(glass, eclipse, inside.mul(smoothstep(1.99, 2.01, depth).oneMinus())));
+      });
+      color.assign(mix(color, glass, coverage));
     });
-    return vec4(lake.finish(color, coverage, projection), 1);
+    return vec4(studio.finish(color, projection), 1);
   });
 
   function update(motion: StudioMotion, width: number, height: number, letterAspect: number) {
@@ -245,8 +210,6 @@ export function createLens(view: View, fluid: Fluid | null, fluidRadius: number,
     const frame = framing(width, height, shot?.zoom);
     const { spanX, spanY, wordWidth } = frame;
     const pour = pourAt(motion.seconds, spanY);
-    const angle = ((shot?.azimuth ?? motion.settings.angle) - motion.sunOffset * motion.warm * 80) * Math.PI / 180;
-    light.value.set(Math.cos(angle), Math.sin(angle));
     portrait.value = Math.max(0, Math.min(1, (spanY - spanX) * 0.85));
     const dive = motion.dive;
     opacity.value = motion.ink * (dive?.title ?? 1);
@@ -255,7 +218,8 @@ export function createLens(view: View, fluid: Fluid | null, fluidRadius: number,
     const x = shot ? shot.pan : motion.shiftX + motion.lookX * 0.023;
     const y = (shot ? 0 : motion.shiftY) + Math.sin(motion.seconds * 0.73) * 0.023;
     shift.value.set(x, y);
-    lake.update(motion, frame, x, y, pour.size);
+    studio.update(motion, frame, x, y, pour.size);
+    sculpture.update(motion, frame, x, y, pour.size, pour.squash);
     warm.value = motion.warm;
     touchMode.value = motion.touchMode;
     fill.value = pour.size;
@@ -267,9 +231,10 @@ export function createLens(view: View, fluid: Fluid | null, fluidRadius: number,
   }
 
   return {
-    fragment: surfaceFragment, composite, update, shards, noise: lake.noise,
+    fragment: surfaceFragment, composite, update, shards, sculpture, noise: studio.noise,
     dispose() {
-      lake.dispose();
+      studio.dispose();
+      sculpture.dispose();
       shards.dispose();
     },
   };

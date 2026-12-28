@@ -1,16 +1,16 @@
 # WHOLE
 
-A liquid sculpture suspended over an alpine lake. Eight scenes share a single canvas. The separate `/lab/` route measures the rendering engine.
+A collection of eight interactive glass sculptures in a seamless light studio. The pieces share a single canvas. The separate `/lab/` route measures the rendering engine.
 
-## M6 · Aurora
+## Sculptures
 
-The camera rises from the glacial canyon of Abyss into the northern lights. A knot of glass unfolds above the lake, weaving through the lettering. Drag across the sky to steer the curtains of light and leave a trail of drifting stars.
+Each piece has its own material and silhouette. A soft shadow and a narrow spectrum of refracted light follow the sculpture across the studio floor. The lettering passes between the folds of the glass as it turns.
 
 | Scene | Route | Interaction |
 | --- | --- | --- |
 | Whole | `/` | Drag the glass into a new shape. |
-| Light | `/light/` | Move the sun through a molten ring. |
-| Touch | `/touch/` | Tap to send ripples through the reflection. |
+| Light | `/light/` | Move the light across a fluted gold ring. |
+| Touch | `/touch/` | Tap to send ripples through three nested waves. |
 | Orbit | `/orbit/` | Drag to tilt the rings. |
 | Bloom | `/bloom/` | Hold to unfold the petals. |
 | Storm | `/storm/` | Tap to summon lightning or drag to turn the wind. |
@@ -33,9 +33,9 @@ Acceptance checks cover a continuous canvas across all eight routes and browser 
 
 Use Node 24, then run `npm ci` and `npm run dev`.
 
-The studio uses the main thread. Hardware WebGPU runs the particle simulation. WebGL 2 uses an analytic surface with the same studio lighting and typography. Reduced motion starts on a static WebGL frame. Browsers without a usable renderer get the landscape or portrait stills in `public/`.
+The studio uses the main thread. Hardware WebGPU runs the particle simulation in Whole and Touch. WebGL 2 uses an analytic surface with the same studio lighting and typography. Reduced motion starts on a static WebGL frame. Browsers without a usable renderer get the landscape or portrait stills in `public/`.
 
-The mountain views and underwater canyon use original generated scenery in `public/alpine.webp`, `public/tempest.webp`, `public/canyon.webp` and `public/midnight.webp`. The renderer calculates the water, reflections, glass, petals, rings, lightning, rain, jellyfish, aurora, stars and camera moves. During each crossing the two environments share a moving waterline. Abyss and Aurora skip the fluid simulation. The two typefaces, [Bodoni Moda](public/bodoni-moda-license.txt) and [Manrope](public/manrope-license.txt), are served locally under the SIL Open Font License.
+The renderer builds the backdrop and light projections procedurally. The original scenery is archived in `assets/landscapes/` outside the static export. The ribbon meshes use two poses of each closed curve, with matching normals for moving reflections. Storm fractures a faceted crystal, Abyss shades a luminous bell and Aurora unfolds a loop of glass. The two crossings share a moving waterline. The two typefaces, [Bodoni Moda](public/bodoni-moda-license.txt) and [Manrope](public/manrope-license.txt), are served locally under the SIL Open Font License.
 
 To regenerate the stills and scene previews, run `node scripts/stills.mjs` with the development server running. To capture just the final three scenes, run `node scripts/stills.mjs storm abyss aurora`. To update only the thumbnails without lettering, run `node scripts/stills.mjs --previews`. Set `BASE_URL` to target a different server or base path. The script captures each scene directly from the settled WebGL canvas.
 

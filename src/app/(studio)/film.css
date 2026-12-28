@@ -3,6 +3,8 @@
   border-block: 2.8dvh solid #03060d;
 }
 .transport {
+  color: white;
+  --line: #ffffff68;
   bottom: max(env(safe-area-inset-bottom), 6dvh);
   gap: clamp(18px, 2.2vw, 40px);
   transition: opacity 250ms;

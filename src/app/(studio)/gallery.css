@@ -7,7 +7,7 @@
   gap: clamp(12px, 1.45vw, 25px);
   width: calc(8 * var(--frame-width) + clamp(192px, 16vw, 252px));
 }
-.pager .round { background: #111d2c49; }
+.pager .round { background: var(--toolbar); }
 .previous { justify-self: end; }
 .strip {
   display: flex;
@@ -37,11 +37,11 @@
   height: 100%;
   object-fit: cover;
   border-radius: inherit;
-  filter: brightness(0.85);
+  filter: brightness(0.94);
   transition: filter 220ms;
 }
 .strip [aria-current=page] .frame {
-  outline: 2px solid white;
+  outline: 2px solid currentColor;
   outline-offset: 3px;
   transform: scale(1.02);
 }

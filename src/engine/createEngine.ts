@@ -23,10 +23,6 @@ export interface EngineInit {
   options: EngineOptions;
   studio?: {
     settings: StudioSettings;
-    panorama: HTMLImageElement;
-    clouds: HTMLImageElement;
-    canyon: HTMLImageElement;
-    midnight: HTMLImageElement;
     lightning: HTMLCanvasElement;
     lettering: { canvas: HTMLCanvasElement; draw(word: string): number };
     onDraw(seconds: number, scene: string, dive?: string, rise?: string): void;
@@ -122,6 +118,7 @@ export async function createEngine(init: EngineInit): Promise<Engine> {
   const surface = new THREE.RenderTarget(8, 8, {
     type: THREE.HalfFloatType,
     depthBuffer: !!studio,
+    samples: studio && !options.mobile && init.dpr < 1.5 ? 4 : 0,
     generateMipmaps: false,
     minFilter: THREE.LinearFilter,
     magFilter: THREE.LinearFilter,
@@ -133,20 +130,9 @@ export async function createEngine(init: EngineInit): Promise<Engine> {
   if (lettering) lettering.flipY = false;
   let drawnWord: string | null = null;
   let letterAspect = 1;
-  function skyMap(image: HTMLImageElement | HTMLCanvasElement) {
-    const map = new THREE.Texture(image);
-    map.flipY = false;
-    map.needsUpdate = true;
-    return map;
-  }
-  const maps = studio && {
-    alpine: skyMap(studio.panorama),
-    clouds: skyMap(studio.clouds),
-    canyon: skyMap(studio.canyon),
-    midnight: skyMap(studio.midnight),
-    lightning: skyMap(studio.lightning),
-  };
-  const lens = lettering && maps ? createLens(view, fluid, fluid ? tier.bodyRadiusCells * 2 / tier.grid : 0, lettering, surface.texture, maps) : null;
+  const lightning = studio ? new THREE.CanvasTexture(studio.lightning) : null;
+  if (lightning) lightning.flipY = false;
+  const lens = lettering && lightning ? createLens(view, fluid, fluid ? tier.bodyRadiusCells * 2 / tier.grid : 0, lettering, surface.texture, lightning) : null;
 
   const materials: THREE.NodeMaterial[] = [];
   const quad = (fragmentNode: THREE.Node, transparent = false): THREE.QuadMesh => {
@@ -162,9 +148,9 @@ export async function createEngine(init: EngineInit): Promise<Engine> {
   const surfaceQuad = quad(source.fragment());
   const compositeQuad = quad(lens ? lens.composite() : createComposite(view, surface.texture).fragment());
 
-  const abyss = lens && maps && lettering ? createAbyss(view, maps.canyon, lettering, lens.noise) : null;
+  const abyss = lens && lettering ? createAbyss(view, lettering, lens.noise) : null;
   const deepQuad = abyss && quad(abyss.fragment(), true);
-  const aurora = lens && maps && lettering ? createAurora(view, maps.midnight, lettering, lens.noise, surface.texture) : null;
+  const aurora = lens && lettering ? createAurora(view, lettering, lens.noise, surface.texture) : null;
   const polarQuad = aurora && quad(aurora.fragment());
   const prepared = new Set<THREE.QuadMesh>();
   let compiling = false;
@@ -281,7 +267,8 @@ export async function createEngine(init: EngineInit): Promise<Engine> {
     if (!paused) strength += ((active ? 1 : 0) - strength) * (1 - Math.exp(-dt * (active ? 12 : 3)));
     view.pointerStrength.value = strength;
 
-    if (!underwater && !polar && fluid !== null && (!paused || first)) {
+    const simulate = !motion || motion.study.word === 'Whole' || motion.study.word === 'Touch';
+    if (simulate && !underwater && !polar && fluid !== null && (!paused || first)) {
       const u = fluid.uniforms;
       const origin: Vec3 = motion
         ? [view.pointerOrigin.value.x - motion.shiftX, view.pointerOrigin.value.y - motion.shiftY, 2]
@@ -307,6 +294,7 @@ export async function createEngine(init: EngineInit): Promise<Engine> {
     } else if (!underwater) {
       renderer.setRenderTarget(surface);
       surfaceQuad.render(renderer);
+      lens?.sculpture.render(renderer);
       if (motion?.study.word === 'Storm' && (!dive || dive.fragments > 0)) lens?.shards.render(renderer);
       renderer.setRenderTarget(null);
       compositeQuad.render(renderer);
@@ -442,7 +430,7 @@ export async function createEngine(init: EngineInit): Promise<Engine> {
       renderer.onDeviceLost = () => {};
       aurora?.dispose();
       lens?.dispose();
-      if (maps) Object.values(maps).forEach(map => map.dispose());
+      lightning?.dispose();
       materials.forEach(material => material.dispose());
       lettering?.dispose();
       surface.dispose();

@@ -13,7 +13,12 @@ function cutShell() {
     const v = new THREE.Vector3().fromBufferAttribute(position, index);
     const { x, y, z } = v;
     const jitter = new THREE.Vector3(Math.sin(82 * y + x), Math.sin(72 * z - y), Math.cos(92 * x + z));
-    return v.addScaledVector(jitter, 0.033).setLength(0.52);
+    // Project the shared corners onto a softened, elongated crystal.
+    v.addScaledVector(jitter, 0.022);
+    const norm = (v.x ** 6 + v.y ** 6 + v.z ** 6) ** (1 / 6);
+    v.multiplyScalar(0.44 / norm);
+    v.y *= 1.29;
+    return v;
   }
 
   const pieces = Array.from({ length: position.count / 3 }, (_, i) => {

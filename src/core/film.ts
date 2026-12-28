@@ -1,6 +1,6 @@
 export const STUDIES = [
   { path: '/', word: 'Whole', gesture: 'Drag to sculpt' },
-  { path: '/light/', word: 'Light', gesture: 'Drag to move the sun' },
+  { path: '/light/', word: 'Light', gesture: 'Drag to move the light' },
   { path: '/touch/', word: 'Touch', gesture: 'Tap to send ripples' },
   { path: '/orbit/', word: 'Orbit', gesture: 'Drag to tilt the rings' },
   { path: '/bloom/', word: 'Bloom', gesture: 'Hold to open the petals' },
