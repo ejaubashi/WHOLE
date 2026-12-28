@@ -17,6 +17,12 @@ Each piece has its own material and silhouette. A soft shadow and a narrow spect
 | Abyss | `/abyss/` | Drag to guide the current and hold to brighten the jellyfish. |
 | Aurora | `/aurora/` | Drag to paint the sky with stars. |
 
+## Between Us
+
+[Between Us](https://ejaubashi.github.io/WHOLE/between-us/) turns two words and two drawn lines into a ribbon of light. Change either word, draw over its line or focus the line and press Enter. Drag the sculpture, use the angle slider or choose **Play** to turn from one word to the other.
+
+Choose **Invite** and copy the link to share your first word and stroke. The recipient can add a reply and send a new link back. **Include both words** shares the finished piece immediately. The words and strokes travel in the URL fragment. Anyone with the link can see its contents.
+
 ## Gallery controls
 
 Choose **Scenes** to see all eight works with their gestures. The strip below the artwork links to each scene. Hover or focus a thumbnail for a larger preview on wide screens. With a thumbnail focused, use the left and right arrow keys to browse, Home and End to jump, and Enter to open. You can also scroll or use the navigation arrows.

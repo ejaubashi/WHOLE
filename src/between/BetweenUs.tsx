@@ -1,0 +1,239 @@
+'use client';
+
+import Link from 'next/link';
+import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type PointerEvent } from 'react';
+import { clamp, draw, filmAngle, gesture, PLAY_SECONDS, readPiece, SAMPLES, smooth, type Mark, type Point } from '@/core/between';
+import { Icon, Mark as Logo } from '@/studio/Icons';
+import { createField } from './field';
+import { Share } from './Share';
+
+const subscribe = (notify: () => void) => {
+  window.addEventListener('hashchange', notify);
+  return () => window.removeEventListener('hashchange', notify);
+};
+const readHash = () => window.location.hash;
+
+export function BetweenUs() {
+  const hash = useSyncExternalStore(subscribe, readHash, () => '');
+  return <Composer key={hash} hash={hash} />;
+}
+
+function Artwork({ first, reply, angle }: { first: Mark; reply: Mark; angle: number }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const renderer = useRef<ReturnType<typeof createField> | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const paint = useEffectEvent(() => renderer.current?.paint(angle));
+  const prepare = useEffectEvent(() => renderer.current?.assemble(first, reply));
+
+  useEffect(() => {
+    const element = canvas.current!;
+    const observer = new ResizeObserver(() => {
+      renderer.current?.resize();
+      paint();
+    });
+    let disposed = false;
+    document.fonts.load('500 500px "Bodoni Moda"').catch(() => []).then(() => {
+      if (disposed) return;
+      const ctx = element.getContext('2d', { alpha: false });
+      if (!ctx) return;
+      renderer.current = createField(element, ctx);
+      renderer.current.resize();
+      prepare();
+      paint();
+      setLoaded(true);
+      observer.observe(element);
+    });
+    return () => {
+      disposed = true;
+      observer.disconnect();
+      renderer.current = null;
+    };
+  }, []);
+  useEffect(() => {
+    renderer.current?.assemble(first, reply);
+    paint();
+  }, [first, reply]);
+  useEffect(() => { renderer.current?.paint(angle); }, [angle]);
+  return (
+    <>
+      {!loaded && <span className="bu-placeholder">{first.word}{reply.word && ' / ' + reply.word}</span>}
+      <canvas ref={canvas} aria-label="Sculpture made from the two strokes" />
+    </>
+  );
+}
+
+type SideProps = {
+  mark: Mark; second?: boolean; locked: boolean;
+  onChange: (m: Mark) => void; onAngle: (n: number) => void;
+};
+
+function Side({ mark, second = false, locked, onChange, onAngle }: SideProps) {
+  const last = useRef<Point | null>(null);
+  const id = second ? 'reply-word' : 'first-word';
+  const label = second ? 'Reply' : 'First word';
+  function stroke(event: PointerEvent<HTMLButtonElement>) {
+    if (!event.isPrimary || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    const point = {
+      index: Math.round(clamp((event.clientX - rect.left) / rect.width) * (SAMPLES - 1)),
+      height: (0.5 - (event.clientY - rect.top) / rect.height) / 0.44,
+    };
+    onChange({ ...mark, stroke: draw(mark.stroke, point, last.current ?? point) });
+    last.current = point;
+    onAngle(45);
+  }
+  return (
+    <div className="bu-end">
+      <label htmlFor={id}>{label}</label>
+      <span>{locked ? 'Stroke' : 'Draw'}</span>
+      <input id={id} maxLength={6} value={mark.word} placeholder="Type" readOnly={locked} spellCheck={false}
+        autoComplete="off" aria-describedby="word-help" title="Up to six letters A to Z or numbers"
+        onFocus={e => { if (!locked) e.currentTarget.select(); onAngle(second ? 90 : 0); }}
+        onChange={event => {
+          onChange({ ...mark, word: event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '') });
+          onAngle(second ? 90 : 0);
+        }}
+        onKeyDown={e => { if (e.key === 'Enter') { e.currentTarget.blur(); onAngle(45); } }} />
+      <button disabled={locked} className="bu-stroke" aria-label={(second ? 'Reply' : 'First') + ' stroke'}
+        aria-describedby={locked ? undefined : 'stroke-help'}
+        onPointerDown={event => {
+          if (!event.isPrimary || event.button !== 0) return;
+          last.current = null;
+          event.currentTarget.setPointerCapture(event.pointerId);
+          stroke(event);
+        }}
+        onPointerMove={stroke} onLostPointerCapture={() => { last.current = null; }}
+        onClick={event => {
+          if (event.detail === 0) {
+            onChange({ ...mark, stroke: gesture(Math.random() * Math.PI * 2, second) });
+            onAngle(45);
+          }
+        }}>
+        <svg viewBox="0 0 100 44" preserveAspectRatio="none" aria-hidden="true">
+          <polyline fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" vectorEffect="non-scaling-stroke"
+            points={mark.stroke.map((height, i) => (100 * i / (SAMPLES - 1)) + ',' + (22 - height * 19)).join(' ')} />
+        </svg>
+      </button>
+    </div>
+  );
+}
+
+function Composer({ hash }: { hash: string }) {
+  const piece = readPiece(hash);
+  const invited = !!piece && !piece.reply;
+  const finished = !!piece?.reply;
+  const [first, setFirst] = useState<Mark>(() => piece?.first ?? { word: 'STILL', stroke: gesture(0, false) });
+  const [reply, setReply] = useState<Mark>(() => piece?.reply ?? { word: invited ? '' : 'HERE', stroke: gesture(0, true) });
+  const [angle, setAngle] = useState(invited ? 0 : 45);
+  const [playing, setPlaying] = useState(false);
+  const frame = useRef(0);
+  const clock = useRef(0);
+  const drag = useRef<{ x: number; angle: number } | null>(null);
+  const complete = !!(first.word && reply.word);
+  const view = !first.word ? 90 : !reply.word ? 0 : angle;
+
+  function stop() {
+    cancelAnimationFrame(frame.current);
+    clock.current = 0;
+    setPlaying(false);
+  }
+  function position(n: number) {
+    stop();
+    setAngle(n);
+  }
+  function seek(target: number) {
+    stop();
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setAngle(target);
+      return;
+    }
+    const start = performance.now();
+    function advance(now: number) {
+      const t = clamp((now - start) / 820);
+      setAngle(angle + (target - angle) * smooth(t));
+      if (t < 1) frame.current = requestAnimationFrame(advance);
+    }
+    frame.current = requestAnimationFrame(advance);
+  }
+  function play() {
+    cancelAnimationFrame(frame.current);
+    setPlaying(!playing);
+    if (playing) return;
+    const start = performance.now() - clock.current * 1000;
+    function advance(now: number) {
+      clock.current = Math.max(0, (now - start) / 1000);
+      setAngle(filmAngle(clock.current));
+      if (clock.current < PLAY_SECONDS) frame.current = requestAnimationFrame(advance);
+      else stop();
+    }
+    frame.current = requestAnimationFrame(advance);
+  }
+  useEffect(() => {
+    const pause = () => {
+      if (document.hidden) {
+        cancelAnimationFrame(frame.current);
+        setPlaying(false);
+      }
+    };
+    document.addEventListener('visibilitychange', pause);
+    return () => {
+      cancelAnimationFrame(frame.current);
+      document.removeEventListener('visibilitychange', pause);
+    };
+  }, []);
+  const prompt = !first.word ? 'Enter a first word' : !reply.word ? 'Type your reply and draw a stroke' : 'Drag to turn the sculpture';
+  return (
+    <main className="between">
+      <header>
+        <div className="bu-name">
+          <Link className="bu-brand" href="/" aria-label="Whole gallery"><Logo /><span>WHOLE</span></Link>
+          <h1>Between Us</h1>
+        </div>
+        <div className="bu-tools">
+          <span className="bu-degrees">{String(Math.round(view)).padStart(2, '0')}°</span>
+          <Share first={first} reply={reply} invited={invited} finished={finished} onOpen={stop} />
+          <button className="bu-play" disabled={!complete} onClick={play} aria-label={playing ? 'Pause' : 'Play'}>
+            <Icon name={playing ? 'pause' : 'play'} size={16} /><span>{playing ? 'Pause' : 'Play'}</span>
+          </button>
+        </div>
+      </header>
+      <section className="bu-turn" aria-label="Turn the sculpture using the slider or its three stops"
+        onPointerDown={e => {
+          if (!e.isPrimary || e.button !== 0 || !complete) return;
+          stop();
+          e.currentTarget.setPointerCapture(e.pointerId);
+          drag.current = { x: e.clientX, angle };
+        }}
+        onPointerMove={e => {
+          if (!e.isPrimary || !drag.current) return;
+          setAngle(clamp(drag.current.angle + (e.clientX - drag.current.x) * 135 / e.currentTarget.clientWidth, 0, 90));
+        }}
+        onLostPointerCapture={() => {
+          drag.current = null;
+          const close = Math.round(angle / 45) * 45;
+          if (Math.abs(close - angle) < 7) seek(close);
+        }}>
+        <Artwork first={first} reply={reply} angle={view} />
+      </section>
+      <span hidden id="word-help">Up to six letters A to Z or numbers.</span>
+      <span hidden id="stroke-help">Draw across the line or press Enter to vary it.</span>
+      <footer>
+        <Side mark={first} locked={!!piece} onChange={setFirst} onAngle={position} />
+        <div className="bu-turner">
+          {hash && !piece && <span role="alert">This link is incomplete. Showing the example.</span>}
+          <label htmlFor="rotation">{prompt}</label>
+          <input type="range" min="0" max="90" value={view} step="0.1" id="rotation" aria-label="Angle of view"
+            aria-valuetext={Math.round(view) + ' degrees'} disabled={!complete} onChange={e => position(+e.target.value)} />
+          <nav aria-label="Views">
+            {['First word', 'Between us', 'Reply'].map((name, i) => (
+              <button key={name} disabled={!complete} aria-pressed={Math.abs(view - i * 45) < 0.8}
+                onClick={() => seek(i * 45)}>{name}</button>
+            ))}
+          </nav>
+          {piece && <a href="./" className="bu-new">Start a new piece</a>}
+        </div>
+        <Side mark={reply} second locked={finished} onChange={setReply} onAngle={position} />
+      </footer>
+    </main>
+  );
+}

@@ -11,6 +11,7 @@ export function Mark() {
 const icons = {
   check: <path d="m4 12 5 5L20 6" strokeWidth="2" />,
   info: <><circle cx="12" cy="12" r="9" /><path d="M12 11v5m0-9v.5" strokeWidth="2" /></>,
+  pair: <><circle cx="8.5" cy="12" r="6.5" /><circle cx="15.5" cy="12" r="6.5" /></>,
   scenes: <path d="M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z" />,
   expand: <path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6" />,
   shrink: <path d="M4 9h5V4m6 0v5h5m0 6h-5v5m-6 0v-5H4" />,

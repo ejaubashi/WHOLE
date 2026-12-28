@@ -92,6 +92,9 @@ export function Studio({ children }: { children: ReactNode }) {
       <header className="mast" hidden={!!film}>
         <Link href="/" className="brand" aria-label="Whole home"><Mark />WHOLE</Link>
         <div className="utilities">
+          <Link href="/between-us/" className="between-link" aria-label="Between Us" title="Between Us">
+            <Icon name="pair" size={22} /><span>Between Us</span>
+          </Link>
           <Scenes current={study} still={status === 'poster'} />
           <button type="button" className="about-button" aria-label="About" aria-haspopup="dialog"
             onClick={() => about.current?.showModal()}>
