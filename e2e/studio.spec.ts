@@ -15,7 +15,9 @@ test('pour, sculpt, freeze, relight and replay the same surface', async ({ page 
 
   await page.getByRole('button', { name: 'Freeze' }).click();
   await expect(page.getByRole('button', { name: 'Resume' })).toBeVisible();
-  const frame = () => page.screenshot({ clip: { x: 150, y: 120, width: 600, height: 360 } });
+  // Compare the sculpture itself. The controls and tooltips continue to
+  // respond to hover and keyboard focus while the artwork is frozen.
+  const frame = () => page.screenshot({ clip: { x: 150, y: 110, width: 500, height: 270 } });
   const held = await frame();
   expect((await frame()).equals(held)).toBe(true);
   await page.getByRole('button', { name: 'Light' }).click();
@@ -199,5 +201,67 @@ test('Rise reaches an interactive Aurora and replays on the same mobile canvas',
   await expect(canvas).toHaveAttribute('data-rise', 'sky', { timeout: 25_000 });
   expect(await canvas.evaluate((current, original) => current === original, first)).toBe(true);
   expect(errors).toEqual([]);
+  expect(await page.pageErrors()).toEqual([]);
+});
+
+test('the scene strip supports keyboard previews and keeps hidden custom lettering across scenes', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 1100, height: 680 });
+  await page.goto('./');
+  const canvas = page.locator('canvas');
+  await expect(canvas).toHaveAttribute('data-study', 'Whole');
+  const first = await canvas.elementHandle();
+  const type = page.getByRole('button', { name: /Change text/ });
+  await type.click();
+  await page.getByRole('textbox').fill('Pearl');
+  await page.getByRole('button', { name: 'Apply' }).click();
+  await expect(page.getByRole('group', { name: /Still liquid sculpture, Pearl/ })).toBeVisible();
+
+  await type.click();
+  await page.getByRole('button', { name: 'Hide lettering' }).click();
+  await expect(type).toBeFocused();
+  await expect(type).toHaveAttribute('data-lettering', 'off');
+  const whole = page.getByRole('link', { name: 'Scene 01, Whole' });
+  const aurora = page.getByRole('link', { name: 'Scene 08, Aurora' });
+  await whole.focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(aurora).toBeFocused();
+  await expect(aurora.locator('.preview')).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(canvas).toHaveAttribute('data-study', 'Aurora');
+  await expect(aurora).toHaveAttribute('aria-current', 'page');
+  await expect(type).toHaveAttribute('data-lettering', 'off');
+  await aurora.press('Home');
+  await expect(whole).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(canvas).toHaveAttribute('data-study', 'Whole');
+  await type.click();
+  await expect(page.getByRole('textbox')).toHaveValue('Pearl');
+  await page.getByRole('button', { name: 'Show lettering' }).click();
+  await expect(type).toHaveAttribute('data-lettering', 'on');
+  await expect(page.getByRole('group', { name: /Still liquid sculpture, Pearl/ })).toBeVisible();
+  expect(await canvas.evaluate((current, original) => current === original, first)).toBe(true);
+  expect(await page.pageErrors()).toEqual([]);
+});
+
+test('film controls fade during playback, wake on movement and preview scenes without seeking', async ({ page }) => {
+  await page.setViewportSize({ width: 640, height: 400 });
+  await page.goto('./');
+  await page.getByRole('button', { name: 'About' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /Play film/ }).click();
+  const transport = page.locator('.transport');
+  await page.mouse.move(120, 100);
+  await expect(transport).toHaveCSS('opacity', '0');
+  await page.mouse.move(160, 120);
+  await expect(transport).toHaveCSS('opacity', '1');
+  await page.getByRole('button', { name: 'Pause film' }).click();
+  const range = page.getByRole('slider', { name: 'Film position' });
+  const position = await range.inputValue();
+  const box = (await range.boundingBox())!;
+  await range.hover({ position: { x: box.width * 0.96, y: box.height / 2 } });
+  await expect(transport.locator('.preview')).toContainText('Aurora');
+  await expect(range).toHaveValue(position);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: /Play film/ })).toBeFocused();
   expect(await page.pageErrors()).toEqual([]);
 });

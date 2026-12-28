@@ -165,7 +165,7 @@ export class StudioMotion {
     if (restart && !next.frozen && !next.cue && (next.study.word === 'Abyss' || next.study.word === 'Aurora')) {
       this.transition = next.study.word === 'Aurora' ? 'rise' : 'dive';
       this.study = neighbour(next.study, -1);
-      this.word = this.study.word;
+      this.word = next.word ? this.study.word : '';
       this.ink = 1;
       this.seconds = POUR_SECONDS;
       this.crossing = this.transition === 'rise' ? -RISE_LEAD : -DIVE_LEAD;

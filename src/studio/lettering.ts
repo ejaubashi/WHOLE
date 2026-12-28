@@ -11,6 +11,7 @@ export function createLettering() {
     const text = word.toUpperCase();
     ctx.resetTransform();
     ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (!text) return 1;
     ctx.font = '500 480px "Bodoni Moda", Georgia, serif';
     ctx.letterSpacing = '6px';
     const m = ctx.measureText(text);

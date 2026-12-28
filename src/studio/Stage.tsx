@@ -134,6 +134,7 @@ export function Stage({ settings, status, onStatus, onTime }: Props) {
 
   const poster = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ''}/${settings.study.word.toLowerCase()}`;
   const interactive = status === 'live' && !settings.frozen && !settings.cue;
+  const title = status === 'poster' || !settings.word ? settings.study.word : settings.word;
 
   function point(x: number, y: number, active: boolean) {
     engine.current?.pointer({ x, y, active, epochMs: performance.timeOrigin + performance.now() });
@@ -153,8 +154,8 @@ export function Stage({ settings, status, onStatus, onTime }: Props) {
       data-status={status}
       role="group"
       aria-label={settings.cue ? 'Whole, a film in liquid light' : interactive
-        ? `Liquid sculpture, ${settings.word}. ${settings.study.gesture} or hold an arrow key.`
-        : `Still liquid sculpture, ${status === 'poster' ? settings.study.word : settings.word}.`}
+        ? `Liquid sculpture, ${title}. ${settings.study.gesture} or hold an arrow key.`
+        : `Still liquid sculpture, ${title}.`}
       tabIndex={interactive ? 0 : undefined}
       onWheel={(event) => {
         if (settings.cue || event.ctrlKey || event.metaKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
@@ -192,17 +193,11 @@ export function Stage({ settings, status, onStatus, onTime }: Props) {
       }}
       onKeyUp={(event) => { if (keys.has(event.key)) release(); }}
     >
-      {status === 'poster' ? (
+      {status !== 'live' && (
         <picture>
           <source media="(orientation: portrait)" srcSet={`${poster}-portrait.webp`} />
-          <Image className="poster" src={`${poster}.webp`} alt="" loading="eager" fill unoptimized />
+          <Image className="poster" src={`${poster}.webp`} alt="" loading="eager" fetchPriority="high" fill unoptimized />
         </picture>
-      ) : null}
-      {status === 'loading' && (
-        <div aria-hidden="true" className="first-word"
-          style={{ backgroundImage: `url("${process.env.NEXT_PUBLIC_BASE_PATH ?? ''}/alpine.webp")` }}>
-          <span>{settings.word}</span>
-        </div>
       )}
     </div>
   );

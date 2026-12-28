@@ -1,0 +1,56 @@
+.studio[data-film]::before {
+  background: linear-gradient(0deg, #010611f7, transparent 27%);
+  border-block: 2.8dvh solid #03060d;
+}
+.transport {
+  bottom: max(env(safe-area-inset-bottom), 6dvh);
+  gap: clamp(18px, 2.2vw, 40px);
+  transition: opacity 250ms;
+}
+.transport .round { flex: none; background: white; color: var(--ink); }
+.transport .round:focus-visible { outline-color: white; }
+.chapter { display: flex; align-items: baseline; gap: 10px; min-width: 99px; font-size: 19px; font-weight: 580; letter-spacing: -0.035em; }
+.chapter small { color: #ffffffca; font-size: 12px; letter-spacing: 0.06em; font-variant-numeric: tabular-nums; }
+.timeline {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 16px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.track { position: relative; flex: 1; background: #ffffff60; height: 3px; border-radius: 2px; }
+.track i { width: 1px; height: 9px; position: absolute; top: -3px; background: #fffc; }
+.track .elapsed { background: white; height: 100%; }
+.track input {
+  margin: 0;
+  cursor: pointer;
+  appearance: none;
+  background: none;
+  position: absolute;
+  inset: -21px -6px;
+  width: calc(100% + 12px);
+  height: 44px;
+}
+.track input::-webkit-slider-thumb { appearance: none; width: 12px; height: 12px; border-radius: 50%; background: white; }
+.track input::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: white; border: 0; }
+.track input:focus-visible { color: white; }
+.seek-preview { left: clamp(24px, var(--position), 100% - 24px); display: block; position: absolute; top: -21px; pointer-events: none; }
+.transport .exit-film { gap: 10px; font-size: 14px; font-weight: 620; }
+@media (prefers-reduced-motion: no-preference) {
+  .transport[data-idle=true]:not(:has(:focus-visible, :active)) { opacity: 0; }
+  .transport[data-idle=true]:not(:has(:focus-visible, :active)) > * { pointer-events: none; }
+  .studio[data-film]:has(.transport[data-idle=true]):not(:has(.transport :is(:focus-visible, :active)))::before { background: transparent; }
+}
+@media (max-width: 730px) {
+  .studio[data-film]::before { background: linear-gradient(0deg, #010611f7, #0106119c 16%, transparent 34%); }
+  .transport { flex-wrap: wrap; height: auto; gap: 12px; }
+  .timeline { order: -1; flex: 0 0 100%; height: 44px; }
+  .seek-preview .preview { width: 128px; }
+  .exit-film { margin-left: auto; }
+}
+@media (max-height: 490px) {
+  .transport { gap: 8px; bottom: 4.5dvh; }
+  .chapter { font-size: 15px; min-width: 80px; gap: 6px; }
+  .seek-preview .preview { width: 125px; }
+}

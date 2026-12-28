@@ -42,6 +42,21 @@ describe('studio', () => {
     expect(m.seconds).toBe(0);
   });
 
+  it('respects hidden lettering throughout a crossing replay and restores it after the film', () => {
+    const hidden = { ...initial, study: studyAt('/aurora/'), word: '', replay: 1 };
+    const motion = new StudioMotion(initial);
+    motion.configure(hidden);
+    expect(motion.study.word).toBe('Abyss');
+    expect(motion.word).toBe('');
+    motion.advance(4.5);
+    expect(motion.study.word).toBe('Aurora');
+    expect(motion.word).toBe('');
+    motion.configure({ ...hidden, cue: { from: 0 } });
+    expect(motion.word).toBe('Whole');
+    motion.configure(hidden);
+    expect(motion.word).toBe('');
+  });
+
   it('changes type only while the ink is clear and updates a paused study immediately', () => {
     const m = new StudioMotion(initial);
     m.configure({ ...initial, word: 'Glow' });

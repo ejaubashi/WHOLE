@@ -17,13 +17,17 @@ The camera rises from the glacial canyon of Abyss into the northern lights. A kn
 | Abyss | `/abyss/` | Drag to guide the current and hold to brighten the jellyfish. |
 | Aurora | `/aurora/` | Drag to paint the sky with stars. |
 
-Choose **Scenes**, use the navigation arrows or scroll. Keyboard users can focus the sculpture and hold an arrow key. **Freeze** stops the motion. **Light** changes the lighting angle even when frozen. **Aa** puts a short phrase behind the lens. Text stays in memory in the current tab.
+## Gallery controls
+
+Choose **Scenes** to see all eight works with their gestures. The strip below the artwork links to each scene. Hover or focus a thumbnail for a larger preview on wide screens. With a thumbnail focused, use the left and right arrow keys to browse, Home and End to jump, and Enter to open. You can also scroll or use the navigation arrows.
+
+Focus the sculpture and hold an arrow key to interact. **Freeze** stops the motion. **Light** changes the lighting angle even when frozen. **Aa** adds a word of up to ten characters. **Hide lettering** clears the glass across all scenes. **Show lettering** restores each scene’s custom text. These preferences stay in memory in the current tab.
 
 In Storm, choose **Dive** to follow the last strike underwater. In Abyss, choose **Rise** to surface at night. The circular arrow replays the dive in Abyss, the rise in Aurora and the pour everywhere else.
 
-**Play film** starts a silent 72-second film with eight nine-second shots. The camera dives at 0:54 and resurfaces at 1:03. Pause or seek with the timeline. **Exit film** or Escape returns to the original scene and lettering. A hidden tab pauses playback. A visitor who prefers reduced motion starts on a still frame and can opt into either mode.
+**Play film** starts a silent 72-second film with eight nine-second shots. The camera dives at 0:54 and resurfaces at 1:03. Hover over the timeline to preview a chapter or drag to seek. Controls fade during uninterrupted playback and return on a tap, pointer movement or key press. The film uses its original titles. **Exit film** or Escape returns to the original scene and lettering. A hidden tab pauses playback. A visitor who prefers reduced motion starts on a still frame and can opt into either mode.
 
-Acceptance checks cover a continuous canvas across all eight routes and browser history, a keyboard-operable timeline, mobile scene selection, replaying both crossings, painting stars, reduced motion and a navigable fallback without graphics acceleration.
+Acceptance checks cover a continuous canvas across all eight routes and browser history, keyboard browsing and timeline previews, lettering visibility, mobile scene selection, replaying both crossings, painting stars, reduced motion and a navigable fallback without graphics acceleration.
 
 ## Development
 
@@ -31,9 +35,9 @@ Use Node 24, then run `npm ci` and `npm run dev`.
 
 The studio uses the main thread. Hardware WebGPU runs the particle simulation. WebGL 2 uses an analytic surface with the same studio lighting and typography. Reduced motion starts on a static WebGL frame. Browsers without a usable renderer get the landscape or portrait stills in `public/`.
 
-The mountain views and underwater canyon use original generated scenery in `public/alpine.webp`, `public/tempest.webp`, `public/canyon.webp` and `public/midnight.webp`. The renderer calculates the water, reflections, glass, petals, rings, lightning, rain, jellyfish, aurora, stars and camera moves. During each crossing the two environments share a moving waterline. Abyss and Aurora skip the fluid simulation. Bodoni Moda is served locally under the [SIL Open Font License](public/bodoni-moda-license.txt).
+The mountain views and underwater canyon use original generated scenery in `public/alpine.webp`, `public/tempest.webp`, `public/canyon.webp` and `public/midnight.webp`. The renderer calculates the water, reflections, glass, petals, rings, lightning, rain, jellyfish, aurora, stars and camera moves. During each crossing the two environments share a moving waterline. Abyss and Aurora skip the fluid simulation. The two typefaces, [Bodoni Moda](public/bodoni-moda-license.txt) and [Manrope](public/manrope-license.txt), are served locally under the SIL Open Font License.
 
-To regenerate the stills and scene previews, run `node scripts/stills.mjs` with the development server running. To capture just the final three scenes, run `node scripts/stills.mjs storm abyss aurora`. Set `BASE_URL` to target a different server or base path. The script captures each scene directly from the settled WebGL canvas.
+To regenerate the stills and scene previews, run `node scripts/stills.mjs` with the development server running. To capture just the final three scenes, run `node scripts/stills.mjs storm abyss aurora`. To update only the thumbnails without lettering, run `node scripts/stills.mjs --previews`. Set `BASE_URL` to target a different server or base path. The script captures each scene directly from the settled WebGL canvas.
 
 ## Check the Pages export
 

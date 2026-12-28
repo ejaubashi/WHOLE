@@ -1,0 +1,219 @@
+/* A fixed center holds the thumbnails still when the next arrow becomes Dive or Rise. */
+.pager {
+  --frame-width: clamp(42px, 4.5vw, 72px);
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: clamp(12px, 1.45vw, 25px);
+  width: calc(8 * var(--frame-width) + clamp(192px, 16vw, 252px));
+}
+.pager .round { background: #111d2c49; }
+.previous { justify-self: end; }
+.strip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+}
+.strip a {
+  position: relative;
+  width: var(--frame-width);
+  height: 54px;
+  padding-inline: clamp(4px, 0.4vw, 6px);
+  border-radius: 6px;
+}
+.frame {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1.24;
+  border-radius: 6px;
+  background: #b6c1cc;
+  box-shadow: 0 2px 6px #0002;
+  transition: transform 230ms var(--ease);
+}
+.frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+  filter: brightness(0.85);
+  transition: filter 220ms;
+}
+.strip [aria-current=page] .frame {
+  outline: 2px solid white;
+  outline-offset: 3px;
+  transform: scale(1.02);
+}
+.strip [aria-current=page] img, .strip a:is(:hover, :focus-visible) img { filter: none; }
+.studio .crossing-button {
+  justify-self: start;
+  background: #e6faff;
+  color: #061928;
+  border-radius: 32px;
+  padding-inline: 14px;
+  font-weight: 700;
+}
+.crossing-button svg { transform: rotate(90deg); }
+.studio .crossing-button[data-action=Rise] { background: #b6ffe7; }
+.crossing-button[data-action=Rise] svg { transform: rotate(-90deg); }
+.studio .crossing-button:focus-visible { outline-color: white; }
+.preview {
+  position: absolute;
+  bottom: calc(100% + 15px);
+  left: 50%;
+  width: 182px;
+  transform: translateX(-50%);
+  color: var(--ink);
+  background: var(--paper);
+  padding: 5px;
+  border-radius: 12px;
+  box-shadow: 0 8px 30px #030c2240;
+  pointer-events: none;
+  z-index: 1;
+}
+.preview img { display: block; width: 100%; height: auto; border-radius: 8px; }
+.preview > span {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 8px 6px 5px;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.preview small { font-size: 12px; color: #545d6a; font-weight: 580; }
+.strip .preview {
+  opacity: 0;
+  visibility: hidden;
+  translate: 0 5px;
+  transition: opacity 160ms, translate 220ms var(--ease), visibility 160ms;
+}
+.strip a:focus-visible .preview { visibility: visible; opacity: 1; translate: 0; }
+
+/* Scene index and artwork information */
+.studio dialog {
+  --line: #09111a3d;
+  --pad: clamp(24px, 3vw, 48px);
+  border: 0;
+  border-radius: 22px;
+  max-width: 94vw;
+  max-height: 92dvh;
+  padding: 0;
+  color: var(--ink);
+  background: var(--paper);
+  overscroll-behavior: contain;
+  box-shadow: 0 24px 100px #02071940;
+}
+.studio dialog::backdrop { background: #030d2073; backdrop-filter: blur(18px); }
+.studio h2 { font: 500 64px/1.05 var(--serif); letter-spacing: -0.055em; margin: 0; }
+.studio .scenes { width: min(1220px, 92vw, max(930px, 152dvh)); }
+.scenes article { padding: 0 var(--pad) var(--pad); }
+.scenes .panel-row {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--paper);
+  padding-block: clamp(18px, 3.5dvh, 36px);
+}
+.scenes h2 { font-size: clamp(42px, 4vw, 58px); }
+.scenes nav { padding-top: 6px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(20px, 3.4dvh, 38px) clamp(13px, 1.4vw, 22px); }
+.scenes a { flex-direction: column; align-items: stretch; justify-content: start; gap: 12px; border-radius: 9px; }
+.plate { display: block; position: relative; overflow: hidden; border-radius: 9px; }
+.plate img { display: block; width: 100%; height: auto; transition: transform 480ms var(--ease); }
+.plate > span {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  color: var(--ink);
+  background: white;
+  border-radius: 50%;
+  opacity: 0;
+  transform: translateY(3px);
+  transition: opacity 200ms, transform 200ms;
+}
+.scenes [aria-current=page] .plate { outline: 2px solid var(--ink); outline-offset: 3px; }
+.scenes :is([aria-current=page], a:focus-visible) .plate > span { opacity: 1; transform: none; }
+.details { display: grid; gap: 5px; font-size: 13px; font-weight: 520; color: #535b68; }
+.scene-name { display: flex; align-items: baseline; gap: 10px; font-size: 20px; font-weight: 670; color: var(--ink); letter-spacing: -0.04em; }
+.scene-name small { font-size: 11px; color: #535b68; letter-spacing: 0.07em; font-weight: 620; font-variant-numeric: tabular-nums; }
+.about { width: 785px; }
+.about article { display: grid; grid-template-columns: 36% 1fr; }
+.about-art { position: relative; }
+.about-art img { object-fit: cover; object-position: 50% 41.5%; }
+.about-copy { padding: var(--pad); }
+.about h2 { margin: 25px 0 16px; }
+.about p { font-size: 18px; font-weight: 520; letter-spacing: -0.03em; line-height: 1.5; margin: 0; }
+.about p + p { margin-top: 20px; }
+.about ul { list-style: none; display: grid; gap: 16px; margin: 24px 0 28px; padding: 0; }
+.about li { display: flex; align-items: flex-start; gap: 14px; color: #434a58; font-weight: 500; line-height: 1.45; }
+.about li svg { margin-top: 1px; color: var(--ink); }
+
+@media (hover: hover) {
+  .strip a:hover .frame { transform: translateY(-3px); }
+  .strip a:hover .preview { visibility: visible; opacity: 1; translate: 0; transition-delay: 180ms; }
+  .scenes a:hover .plate > span { opacity: 1; transform: none; }
+  .scenes a:hover .plate img { transform: scale(1.065); }
+  .studio .crossing-button:hover { background: white; }
+}
+@media (min-width: 1041px) and (max-width: 1199px) {
+  .pager { --frame-width: 4.3vw; width: calc(8 * var(--frame-width) + 188px); gap: 12px; }
+}
+@media (max-width: 1040px) {
+  .pager { --frame-width: clamp(44px, 7vw, 68px); width: min(100%, 8 * var(--frame-width) + 205px); }
+}
+@media (max-width: 800px) {
+  .studio .scenes { width: min(570px, 94vw); }
+  .scenes nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .about article { grid-template-columns: 32% 1fr; }
+}
+@media (max-width: 680px) {
+  .pager { width: 100%; grid-template-columns: auto minmax(0, 1fr) auto; gap: 5px; }
+  .pager .round { width: 44px; height: 44px; }
+  .strip a { flex: 1; width: auto; min-width: 0; padding-inline: 4px; height: 48px; }
+  .strip .preview { display: none; }
+  .frame { aspect-ratio: 1; border-radius: 5px; }
+  .strip [aria-current=page] .frame { outline-offset: 2px; }
+  .studio .crossing-button { gap: 4px; font-size: 14px; padding: 0 10px; }
+  .crossing-button svg { width: 16px; }
+  .about { max-width: 460px; }
+  .about article { display: block; }
+  .about-art { display: none; }
+}
+@media (max-width: 580px) {
+  .studio dialog { --pad: 20px; border-radius: 16px; }
+  .scenes h2 { font-size: 38px; }
+  .scenes .panel-row { padding-block: 16px; }
+  .scenes nav { gap: 18px 14px; }
+  .scenes a { gap: 8px; }
+  .plate { border-radius: 6px; }
+  .plate > span { width: 21px; height: 21px; top: 5px; right: 5px; }
+  .plate svg { width: 14px; }
+  .scene-name { gap: 7px; font-size: 17px; }
+  .details { font-size: 12px; gap: 2px; }
+  .scene-name small { font-size: 10px; }
+  .about h2 { font-size: 52px; }
+  .about p { font-size: 17px; }
+  .pager .round { background: none; border: 0; }
+  .pager [data-tip]::after { display: none; }
+  .pager { width: calc(100% + 18px); gap: 0; }
+  .strip a { padding-inline: 3px; }
+  .strip [aria-current=page] .frame { outline-offset: 1px; }
+  .frame { aspect-ratio: 0.88; }
+}
+@media (max-height: 590px) and (orientation: landscape) {
+  .pager { grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; width: min(100% - 205px, 650px); }
+  .strip a { flex: 1; min-width: 0; padding-inline: 3px; }
+  .frame { max-width: 54px; aspect-ratio: 1.2; }
+  .studio .crossing-button { padding-inline: 10px; }
+  .scenes nav { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .studio .scenes { width: 94vw; }
+}
+@media (max-height: 590px) and (orientation: landscape) and (max-width: 565px) {
+  .strip { display: none; }
+  .pager { display: flex; width: auto; gap: 5px; }
+}

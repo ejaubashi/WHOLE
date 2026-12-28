@@ -1,12 +1,14 @@
 'use client';
 
+import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { neighbour, studyAt, SUN_START } from '@/core/studio';
+import { studyAt, SUN_START } from '@/core/studio';
 import { DURATION, STUDIES, timecode } from '@/core/film';
 import { Film } from './Film';
-import { Scenes } from './Scenes';
+import { Caption, SceneNavigation, Scenes } from './Scenes';
+import { Tools } from './Tools';
 import { Icon, Mark } from './Icons';
 import { Stage, type StageStatus } from './Stage';
 
@@ -15,16 +17,14 @@ const subscribeFullscreen = (callback: () => void) => {
   return () => document.removeEventListener('fullscreenchange', callback);
 };
 
-type Panel = 'light' | 'type';
-
 export function Studio({ children }: { children: ReactNode }) {
   const study = studyAt(usePathname());
   const [words, setWords] = useState<Record<string, string>>({});
+  const [lettering, setLettering] = useState(true);
   const [frozen, setFrozen] = useState(false);
   const [angle, setAngle] = useState(SUN_START);
   const [replay, setReplay] = useState(0);
   const [status, setStatus] = useState<StageStatus>('loading');
-  const [panel, setPanel] = useState<Panel | null>(null);
   const [cue, setCue] = useState<{ from: number } | null>(null);
   const [paused, setPaused] = useState(false);
   const [time, setTime] = useState(0);
@@ -34,15 +34,13 @@ export function Studio({ children }: { children: ReactNode }) {
     () => document.fullscreenElement ? 'active' : document.fullscreenEnabled ? 'enabled' : 'off',
     () => 'off');
   const expanded = fullscreen === 'active';
-  const dock = useRef<HTMLDivElement>(null);
   const about = useRef<HTMLDialogElement>(null);
   const word = words[study.path] || study.word;
   const replayLabel = study.word === 'Aurora' ? 'Replay rise' : study.word === 'Abyss' ? 'Replay dive' : 'Replay pour';
-  const crossing = study.word === 'Storm' ? 'Dive' : study.word === 'Abyss' ? 'Rise' : null;
   const film = status === 'live' ? cue : null;
   const settings = useMemo(() => ({
-    study, word, frozen: film ? paused : frozen, angle, replay, cue: film,
-  }), [study, word, frozen, angle, replay, film, paused]);
+    study, word: lettering ? word : '', frozen: film ? paused : frozen, angle, replay, cue: film,
+  }), [study, word, lettering, frozen, angle, replay, film, paused]);
 
   function seek(from: number) {
     setTime(from);
@@ -51,7 +49,6 @@ export function Studio({ children }: { children: ReactNode }) {
   }
 
   function playFilm() {
-    setPanel(null);
     setPaused(false);
     seek(0);
   }
@@ -85,54 +82,28 @@ export function Studio({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  useEffect(() => {
-    if (!panel) return;
-    const toolbar = dock.current;
-    const closeOutside = (event: Event) => {
-      if (event.target instanceof Node && !toolbar?.contains(event.target)) setPanel(null);
-    };
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setPanel(null);
-        toolbar?.querySelector<HTMLButtonElement>('[aria-expanded="true"]')?.focus();
-      }
-    };
-    const input = toolbar?.querySelector('input');
-    if (panel === 'type') input?.select();
-    input?.focus();
-    document.addEventListener('pointerdown', closeOutside);
-    document.addEventListener('focusin', closeOutside);
-    document.addEventListener('keydown', closeOnEscape);
-    return () => {
-      document.removeEventListener('pointerdown', closeOutside);
-      document.removeEventListener('focusin', closeOutside);
-      document.removeEventListener('keydown', closeOnEscape);
-    };
-  }, [panel]);
-
-  function changeWord(value: string) {
-    setWords({ ...words, [study.path]: value.trim() });
-    setPanel(null);
-    dock.current?.querySelector<HTMLButtonElement>('.type-button')?.focus();
-  }
+  const hint = status === 'poster' ? 'Still edition' : frozen ? 'Motion paused' : study.gesture;
+  const fullscreenLabel = expanded ? 'Exit fullscreen' : 'Enter fullscreen';
+  const base = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
 
   return (
     <main className="studio" data-scene={study.word} data-film={film ? 'playing' : undefined}>
       {children}
       <header className="mast" hidden={!!film}>
         <Link href="/" className="brand" aria-label="Whole home"><Mark />WHOLE</Link>
-        {status !== 'poster' && (
-          <button ref={play} type="button" className="play-film" disabled={status !== 'live'} onClick={playFilm}>
-            <Icon name="play" size={16} /> Play film <span>{timecode(DURATION)}</span>
-          </button>
-        )}
         <div className="utilities">
           <Scenes current={study} still={status === 'poster'} />
-          <button type="button" className="about-button" onClick={() => about.current?.showModal()}>
-            About <Icon name="diagonal" size={16} />
+          <button type="button" className="about-button" aria-label="About" aria-haspopup="dialog"
+            onClick={() => about.current?.showModal()}>
+            <span>About</span><Icon name="diagonal" size={15} /><Icon name="info" />
           </button>
+          {status !== 'poster' && (
+            <button ref={play} type="button" className="play-film" disabled={status !== 'live'} onClick={playFilm}>
+              <Icon name="play" size={16} /> Play film <span>{timecode(DURATION)}</span>
+            </button>
+          )}
           {fullscreen !== 'off' && !denied && (
-            <button type="button" className="round" aria-label={expanded ? 'Exit fullscreen' : 'Enter fullscreen'}
+            <button type="button" className="round fullscreen" aria-label={fullscreenLabel} data-tip={fullscreenLabel}
               onClick={async () => {
                 if (expanded) await document.exitFullscreen();
                 else await document.documentElement.requestFullscreen().catch(() => setDenied(true));
@@ -154,92 +125,45 @@ export function Studio({ children }: { children: ReactNode }) {
       )}
 
       <footer className="controls" hidden={!!film}>
-        {status !== 'poster' ? (
-          <>
-            <div className="hint" aria-live="polite">
-              <Icon name={frozen ? 'pause' : 'drag'} size={19} />
-              {frozen ? 'Motion paused' : study.gesture}
-            </div>
-            <div className="dock" ref={dock}>
-              <div className="tools" role="group" aria-label="Sculpture controls">
-                <button type="button" onClick={() => { setFrozen(!frozen); setPanel(null); }}>
-                  <Icon name={frozen ? 'play' : 'pause'} size={18} />
-                  {frozen ? 'Resume' : 'Freeze'}
-                </button>
-                <span className="divider" />
-                <button type="button" aria-expanded={panel === 'light'} onClick={() => setPanel(panel === 'light' ? null : 'light')}>
-                  <Icon name="sun" />Light
-                </button>
-                <span className="divider" />
-                <button type="button" className="type-button" title="Change text" aria-label="Change text, Aa" aria-expanded={panel === 'type'}
-                  onClick={() => setPanel(panel === 'type' ? null : 'type')}>Aa</button>
-                <span className="divider" />
-                <button type="button" title={replayLabel} aria-label={replayLabel}
-                  onClick={() => { setReplay(replay + 1); setFrozen(false); setPanel(null); }}>
-                  <Icon name="replay" />
-                </button>
-              </div>
-
-              {panel === 'light' && (
-                <div className="popover">
-                  <div className="panel-row">
-                    <label htmlFor="angle">Sun angle</label>
-                    <output htmlFor="angle">{angle}°</output>
-                    <button type="button" onClick={() => setAngle(SUN_START)}>Reset</button>
-                  </div>
-                  <input id="angle" type="range" min="0" max="360" value={angle}
-                    onChange={(event) => setAngle(event.target.valueAsNumber)} />
-                </div>
-              )}
-              {panel === 'type' && (
-                <form className="popover" onSubmit={(event) => {
-                  event.preventDefault();
-                  changeWord(String(new FormData(event.currentTarget).get('word')));
-                }}>
-                  <div className="panel-row">
-                    <label htmlFor="word">Say something</label>
-                    <button type="button" onClick={() => changeWord('')}>Reset</button>
-                  </div>
-                  <div className="panel-row">
-                    <input key={study.path} id="word" name="word" maxLength={10} defaultValue={word} autoComplete="off" />
-                    <button type="submit" className="apply">Apply</button>
-                  </div>
-                </form>
-              )}
-            </div>
-          </>
-        ) : <div className="hint">Still edition</div>}
-        <nav className="pager" aria-label="Studies">
-          <span className="count" aria-live="polite">
-            <span className="sr-only">{study.word}, study </span>
-            0{STUDIES.indexOf(study) + 1}<span className="slash">/</span><span className="total">0{STUDIES.length}</span>
-          </span>
-          {([-1, 1] as const).map((step) => {
-            const next = neighbour(study, step);
-            const action = step === 1 && !frozen && status === 'live' ? crossing : null;
-            return (
-              <Link key={step} href={next.path} className={action ? 'crossing-button' : 'round'} data-action={action} scroll={false}
-                aria-label={`${action ? action + ', ' : ''}${step === 1 ? 'Next' : 'Previous'} study, ${next.word}`}>
-                {action}
-                <Icon name={step === 1 ? 'next' : 'prev'} />
-              </Link>
-            );
-          })}
-        </nav>
+        <Caption study={study} hint={hint} />
+        <SceneNavigation current={study} live={status === 'live' && !frozen} />
+        {status !== 'poster' && (
+          <Tools key={study.path} angle={angle} onAngle={setAngle} word={word}
+            lettering={lettering} onLettering={() => setLettering(!lettering)}
+            onWord={(value) => { setWords({ ...words, [study.path]: value }); setLettering(true); }}
+            frozen={frozen} onToggle={() => setFrozen(!frozen)} replayLabel={replayLabel}
+            onReplay={() => { setReplay(replay + 1); setFrozen(false); }} />
+        )}
       </footer>
 
-      <dialog ref={about} aria-labelledby="about-title"
+      <dialog ref={about} aria-labelledby="about-title" className="about"
         onClick={(event) => { if (event.target === event.currentTarget) about.current?.close(); }}>
         <article>
-          <div className="panel-row">
-            <Mark />
-            <button type="button" className="round" aria-label="Close" onClick={() => about.current?.close()}><Icon name="close" /></button>
+          <div className="about-art">
+            <Image src={`${base}/${study.word.toLowerCase()}-portrait.webp`} fill alt="" unoptimized />
           </div>
-          <h2 id="about-title">Whole</h2>
-          <p>A drop falls over a mountain lake. Follow it as it catches the sun, gathers rings and blooms. When lightning breaks the glass, dive beneath the surface. Rise into the northern lights and paint the sky with stars.</p>
-          {status === 'poster' ? <p>This browser is showing stills from all {STUDIES.length} scenes.</p> : (
-            <p>Choose a scene or scroll to the next one. Drag the glass or focus it and hold an arrow key. Freeze a fold, move the sun or use Aa to set your own word. Play film takes you through all {STUDIES.length} scenes in {DURATION} seconds.</p>
-          )}
+          <div className="about-copy">
+            <div className="panel-row">
+              <Mark />
+              <button type="button" className="round" aria-label="Close" onClick={() => about.current?.close()}>
+                <Icon name="close" />
+              </button>
+            </div>
+            <h2 id="about-title">Whole</h2>
+            <p>One drop of liquid glass moves through eight scenes. Follow it from the first light on the lake to the northern lights above it.</p>
+            {status === 'poster' ? <p>This browser is showing stills from all {STUDIES.length} scenes.</p> : (
+              <ul>
+                <li><Icon name="drag" /><span>{study.gesture}. You can also focus the sculpture and hold an arrow key.</span></li>
+                <li><Icon name="sun" /><span>Freeze a moment, adjust the light or use <b>Aa</b> to change or hide the lettering.</span></li>
+                <li><Icon name="scenes" /><span>Choose a thumbnail or scroll to move between scenes.</span></li>
+              </ul>
+            )}
+            {status === 'live' && (
+              <button type="button" className="play-film" onClick={() => { about.current?.close(); playFilm(); }}>
+                <Icon name="play" size={16} /> Play film <span>{timecode(DURATION)}</span>
+              </button>
+            )}
+          </div>
         </article>
       </dialog>
     </main>
