@@ -37,12 +37,13 @@ test('pour, sculpt, freeze, relight and replay the same surface', async ({ page 
 });
 
 test('one continuous canvas across studies, deep links and history', async ({ page }) => {
+  test.setTimeout(90_000);
   await page.goto('./light/');
   await expect(page.getByRole('heading', { name: 'Light' })).toBeAttached();
   const canvas = page.locator('canvas');
   await expect(canvas).toHaveAttribute('data-phase', 'settled');
   const original = await canvas.elementHandle();
-  for (const word of ['Touch', 'Orbit', 'Bloom', 'Whole']) {
+  for (const word of ['Touch', 'Orbit', 'Bloom', 'Storm', 'Whole']) {
     await page.getByRole('link', { name: 'Next study, ' + word }).click();
     await expect(page.getByRole('heading', { name: word })).toBeAttached();
     expect(await canvas.evaluate((current, first) => current === first, original)).toBe(true);
@@ -50,7 +51,7 @@ test('one continuous canvas across studies, deep links and history', async ({ pa
     await expect(canvas).toHaveAttribute('data-study', word);
   }
   await page.goBack();
-  await expect(page.getByRole('heading', { name: 'Bloom' })).toBeAttached();
+  await expect(page.getByRole('heading', { name: 'Storm' })).toBeAttached();
   expect(await canvas.evaluate((current, first) => current === first, original)).toBe(true);
   expect(await page.pageErrors()).toEqual([]);
 });
@@ -109,10 +110,10 @@ test('film plays, pauses, seeks and returns to the custom word on the same canva
   await expect.poll(async () => Number(await range.inputValue())).toBeGreaterThan(0);
   await page.getByRole('button', { name: 'Pause film' }).click();
   await range.press('End');
-  await expect(canvas).toHaveAttribute('data-study', 'Bloom');
+  await expect(canvas).toHaveAttribute('data-study', 'Storm');
   await expect(page.getByRole('button', { name: 'Replay film' })).toBeVisible();
   await range.press('PageDown');
-  await expect(range).toHaveAttribute('aria-valuetext', /Bloom/);
+  await expect(range).toHaveAttribute('aria-valuetext', /Storm/);
   await range.press('Home');
   await expect(canvas).toHaveAttribute('data-study', 'Whole');
   await expect(range).toHaveValue('0');
@@ -126,14 +127,14 @@ test('film plays, pauses, seeks and returns to the custom word on the same canva
   expect(await page.pageErrors()).toEqual([]);
 });
 
-test('the mobile scene picker shows all five stills and opens each new chapter', async ({ page }) => {
+test('the mobile scene picker shows all six stills and opens each new chapter', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('./');
   const picker = page.getByRole('dialog', { name: 'Scenes' });
-  for (const word of ['Orbit', 'Bloom']) {
+  for (const word of ['Orbit', 'Bloom', 'Storm']) {
     await page.getByRole('button', { name: 'Scenes' }).click();
-    await expect(picker.getByRole('link')).toHaveCount(5);
+    await expect(picker.getByRole('link')).toHaveCount(6);
     await expect.poll(() => picker.locator('img').evaluateAll((images: HTMLImageElement[]) =>
       images.every((image) => image.naturalWidth > 0))).toBe(true);
     await picker.getByRole('link', { name: new RegExp(word) }).click();

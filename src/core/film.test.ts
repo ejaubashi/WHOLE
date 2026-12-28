@@ -5,7 +5,7 @@ import { POUR_SECONDS, StudioMotion, SUN_START } from './studio';
 const settings = { study: STUDIES[2], word: 'Rain', frozen: false, angle: SUN_START, replay: 0 };
 
 describe('film', () => {
-  it('starts on Whole, hides each cut at the peak of the move and finishes on Bloom', () => {
+  it('starts on Whole, hides each cut at the peak of the move and finishes on Storm', () => {
     expect(filmAt(-1)).toMatchObject({ study: STUDIES[0], local: 0, passage: 0 });
     for (let i = 1; i < STUDIES.length; i++) {
       const cut = SHOT_SECONDS * i;
@@ -14,8 +14,8 @@ describe('film', () => {
       expect(filmAt(cut)).toMatchObject({ study: STUDIES[i], local: 0, passage: 1 });
       expect(filmAt(cut + CUT_SECONDS).passage).toBeCloseTo(0);
     }
-    expect(filmAt(DURATION + 5)).toMatchObject({ study: STUDIES[4], passage: 0, complete: true, bloom: 1 });
-    expect(timecode(DURATION)).toBe('0:45');
+    expect(filmAt(DURATION + 5)).toMatchObject({ study: STUDIES.at(-1), passage: 0, complete: true, bloom: 1 });
+    expect(timecode(DURATION)).toBe('0:54');
     expect(timecode(6.99)).toBe('0:06');
   });
 
@@ -37,7 +37,7 @@ describe('film', () => {
     expect(m.seconds).toBe(15);
     m.advance(100);
     expect(m.seconds).toBe(DURATION);
-    expect(m.word).toBe('Bloom');
+    expect(m.word).toBe('Storm');
     m.configure({ ...settings, frozen: true });
     expect(m.shot).toBeNull();
     expect(m.study).toBe(settings.study);

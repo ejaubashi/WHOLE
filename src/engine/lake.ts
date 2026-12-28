@@ -3,15 +3,16 @@ import {
   If, abs, cos, dot, exp, float, floor, fract, length, mix, pow,
   screenCoordinate, sin, smoothstep, texture, uniform, uv, vec2, vec3,
 } from 'three/tsl';
-import { CENTRE_Y } from '@/core/film';
+import { CENTRE_Y, HORIZON } from '@/core/film';
 import type { framing, StudioMotion } from '@/core/studio';
+import { createWeather } from './weather';
 import type { View } from './view';
 
 type F = THREE.Node<'float'>;
 type V2 = THREE.Node<'vec2'>;
 type V3 = THREE.Node<'vec3'>;
 
-const HORIZON = 0.665;
+
 const centre = vec2(0.5, CENTRE_Y);
 const hash = (p: V2) => fract(fract(dot(p, vec2(0.06711056, 0.00583715))).mul(52.9829189));
 const glow = (x: F) => exp(x.mul(x).negate());
@@ -31,8 +32,15 @@ function slopes() {
   return map;
 }
 
-export function createLake(view: View, panorama: THREE.Texture) {
+export interface SkyMaps {
+  alpine: THREE.Texture;
+  clouds: THREE.Texture;
+  lightning: THREE.Texture;
+}
+
+export function createLake(view: View, maps: SkyMaps) {
   const noise = slopes();
+  const weather = createWeather(view, maps.clouds, maps.lightning, noise);
   const t = view.time;
   const span = uniform(new THREE.Vector2());
   const gaze = uniform(new THREE.Vector2());
@@ -82,6 +90,7 @@ export function createLake(view: View, panorama: THREE.Texture) {
       const rings = length(vec2(above.x.sub(shift.x), distance.sub(0.345).mul(2.2)));
       const wake = sin(rings.mul(69).sub(t.mul(3.4))).mul(exp(rings.mul(-2.2)));
       slope.y.addAssign(wake.mul(0.88));
+      slope.mulAssign(weather.active.mul(0.75).add(1));
       st.y.assign(float(2 * HORIZON).sub(st.y));
       st.addAssign(slope.mul(vec2(0.019, 0.07)).mul(distance.add(0.025)));
     });
@@ -97,7 +106,7 @@ export function createLake(view: View, panorama: THREE.Texture) {
   type Projection = ReturnType<typeof project>;
 
   const plate = (st: V2) => {
-    const raw = texture(panorama, st).rgb;
+    const raw = texture(maps.alpine, st).rgb;
     const graded = raw.mul(grade).add(bias).add(vec3(0.25, 0.012, -0.16).mul(gold).mul(st.y));
     const dusk = pow(raw, vec3(3.2)).mul(vec3(0.058, 0.109, 0.21)).mul(st.y.add(0.24));
     return mix(graded, dusk.add(vec3(0.008, 0.013, 0.04)), night);
@@ -133,12 +142,19 @@ export function createLake(view: View, panorama: THREE.Texture) {
         .mul(glow(tail.mul(8))).mul(smoothstep(-0.006, 0, tail));
       sky.addAssign(vec3(0.82, 0.88, 1).mul(trail).mul(glow(clock.sub(4.5).mul(1.12))));
     });
+    If(weather.active.greaterThan(0), () => {
+      sky.assign(weather.sky(source, centre.add(shift.div(vec2(span.x, span.y.negate())))));
+    });
     return sky;
   }
 
   function reflectedSky(r: V3) {
     const lookup = vec2(r.x.mul(0.48).add(0.5), float(0.9).sub(abs(r.y).mul(0.77)));
-    return plate(lookup).mul(mix(0.62, 1.14, smoothstep(-0.18, 0.14, r.y)));
+    const reflected = plate(lookup).toVar();
+    If(weather.active.greaterThan(0), () => {
+      reflected.assign(texture(maps.clouds, lookup).rgb.mul(weather.energy.add(1.4)));
+    });
+    return reflected.mul(mix(0.62, 1.14, smoothstep(-0.18, 0.14, r.y)));
   }
 
   function finish(color: V3, coverage: F, { source, slope, distance, ripple }: Projection) {
@@ -173,10 +189,14 @@ export function createLake(view: View, panorama: THREE.Texture) {
 
     const water = smoothstep(0, 0.005, distance);
     const path = source.x.sub(solar.x).mul(view.aspect).add(slope.x.mul(0.135));
-    const spec = glow(path.mul(24)).mul(smoothstep(0.28, 0.65, slope.y)).mul(night.oneMinus());
+    const spec = glow(path.mul(24)).mul(smoothstep(0.28, 0.65, slope.y)).mul(night.oneMinus()).mul(weather.active.oneMinus());
     const shade = mix(vec3(0.86, 0.92, 0.98), vec3(0.33, 0.44, 0.55), distance);
     const reflection = result.mul(shade).add(slope.y.mul(0.053)).add(vec3(1, 0.85, 0.6).mul(spec));
     result.assign(mix(result, reflection, water));
+    If(weather.active.greaterThan(0), () => {
+      result.addAssign(weather.rain(uv()));
+      result.addAssign(vec3(0.13, 0.23, 0.35).mul(weather.impacts(uv().x, distance)));
+    });
     result.addAssign(length(ripple).mul(vec3(0.27, 0.41, 0.56)));
     const edge = uv().sub(0.5);
     result.mulAssign(float(1).sub(dot(edge, edge).mul(0.24)));
@@ -195,6 +215,7 @@ export function createLake(view: View, panorama: THREE.Texture) {
 
   function update(motion: StudioMotion, frame: ReturnType<typeof framing>, x: number, y: number, size: number) {
     const { study, seconds, shot } = motion;
+    weather.update(motion);
     span.value.set(frame.spanX, frame.spanY);
     fill.value = size;
     shift.value.set(x, y);
@@ -235,5 +256,5 @@ export function createLake(view: View, panorama: THREE.Texture) {
       else v.value.set(w.x, w.y, seconds - w.start);
     });
   }
-  return { plane, project, background, reflectedSky, finish, update, night, pink, pulse, tilt, dispose: () => noise.dispose() };
+  return { plane, project, background, reflectedSky, finish, update, night, pink, pulse, tilt, weather, dispose: () => noise.dispose() };
 }

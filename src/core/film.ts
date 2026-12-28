@@ -4,12 +4,14 @@ export const STUDIES = [
   { path: '/touch/', word: 'Touch', gesture: 'Tap to send ripples' },
   { path: '/orbit/', word: 'Orbit', gesture: 'Drag to tilt the rings' },
   { path: '/bloom/', word: 'Bloom', gesture: 'Hold to open the petals' },
+  { path: '/storm/', word: 'Storm', gesture: 'Tap to summon lightning' },
 ] as const;
 
 export type Study = (typeof STUDIES)[number];
 export const SHOT_SECONDS = 9;
 export const DURATION = SHOT_SECONDS * STUDIES.length;
 export const CUT_SECONDS = 0.78;
+export const HORIZON = 0.665;
 export const CENTRE_Y = 0.415;
 
 export function smooth(from: number, to: number, t: number) {

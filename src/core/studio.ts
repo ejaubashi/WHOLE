@@ -1,3 +1,4 @@
+import { strikeAt } from './storm';
 import { CENTRE_Y, CUT_SECONDS, DURATION, filmAt, smooth, STUDIES, type Study } from './film';
 
 export function studyAt(path: string) {
@@ -57,6 +58,9 @@ export class StudioMotion {
   seconds: number;
   study: Study;
   private crossing = CUT_SECONDS;
+  private impact = -Infinity;
+  private stormStart = 0;
+  wind = 0;
   tilt = -0.29;
   sunOffset = 0;
   opening = 0;
@@ -68,6 +72,12 @@ export class StudioMotion {
 
   get shot() {
     return this.settings.cue ? filmAt(this.seconds) : null;
+  }
+
+  get strike() {
+    if (this.shot) return strikeAt(this.shot.local - 3.2);
+    const origin = Number.isFinite(this.impact) ? this.impact : this.stormStart + 1.65;
+    return strikeAt((this.seconds - origin) % 7);
   }
 
   get passage() {
@@ -106,6 +116,11 @@ export class StudioMotion {
     const change = next.study !== this.settings.study;
     if (next.frozen || seeking || restart || change) this.touch(0, 0, false);
     if (change) this.crossing = -CUT_SECONDS;
+    if (change || seeking || restart) {
+      this.impact = -Infinity;
+      this.wind = 0;
+      this.stormStart = this.seconds - (next.frozen ? POUR_SECONDS : 0);
+    }
     this.settings = next;
     if (next.frozen || seeking || restart) {
       this.study = this.shot?.study ?? next.study;
@@ -130,7 +145,11 @@ export class StudioMotion {
       this.waves.unshift({ x, y, start: this.seconds });
       this.waves.pop();
       this.origin = { x, y };
+      if (this.study.word === 'Storm' && this.seconds - this.impact >= 1.2 && this.strike.bolt < 0.2) {
+        this.impact = this.seconds;
+      }
     }
+    if (this.study.word === 'Storm') this.wind = Math.tanh(x * 2);
     if (this.study.word === 'Orbit') this.tilt = Math.atan2(y, Math.max(0.12, Math.abs(x))) * Math.sign(x || 1);
     if (this.study.word === 'Light') this.sunOffset = Math.tanh(x * 1.6);
     this.pullX = 0.32 * Math.tanh((x - this.origin.x) * 2.4);
@@ -150,6 +169,7 @@ export class StudioMotion {
     this.crossing = Math.min(CUT_SECONDS, this.crossing + dt);
     if (this.crossing >= 0 && this.study !== study) {
       this.study = study;
+      if (study.word === 'Storm') this.stormStart = this.seconds;
       this.word = word;
       this.ink = 1;
     }

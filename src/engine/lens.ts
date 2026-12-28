@@ -5,7 +5,8 @@ import {
 } from 'three/tsl';
 import { framing, pourAt, type StudioMotion } from '@/core/studio';
 import { ball, flower, halo } from './forms';
-import { createLake } from './lake';
+import { createShards } from './shards';
+import { createLake, type SkyMaps } from './lake';
 import type { Fluid } from './fluid';
 import type { View } from './view';
 
@@ -20,8 +21,10 @@ const radius = 0.6;
 // The orthographic studio maps a folded sheet of rays into the simulation.
 // Differentiate the mapping before tracing, so normals follow the folds even
 // on WebGL, where the source is an analytic sphere instead of a density field.
-export function createLens(view: View, fluid: Fluid | null, fluidRadius: number, lettering: THREE.Texture, surface: THREE.Texture, panorama: THREE.Texture) {
-  const lake = createLake(view, panorama);
+export function createLens(view: View, fluid: Fluid | null, fluidRadius: number, lettering: THREE.Texture, surface: THREE.Texture, maps: SkyMaps) {
+  const lake = createLake(view, maps);
+  const { weather } = lake;
+  const shards = createShards();
   const opacity = uniform(1);
   const word = uniform(new THREE.Vector2());
   const portrait = uniform(0);
@@ -77,7 +80,9 @@ export function createLens(view: View, fluid: Fluid | null, fluidRadius: number,
       result.assign(vec4(n, depthSquared.mul(sq(fill))));
     };
 
-    If(lake.night.greaterThan(0), () => {
+    If(weather.active.greaterThan(0), () => {
+      result.assign(ball(local, fill.mul(0.13)));
+    }).ElseIf(lake.night.greaterThan(0), () => {
       result.assign(ball(local, fill.mul(0.442)));
     }).ElseIf(warm.greaterThan(0), () => {
       result.assign(halo(local, fill, t));
@@ -153,7 +158,8 @@ export function createLens(view: View, fluid: Fluid | null, fluidRadius: number,
     const projection = lake.project();
     const p = lake.plane(projection.source).toVar();
     const bg = lake.background(projection);
-    const ink = mix(vec3(0.043, 0.068, 0.104), vec3(0.963, 0.922, 0.82), lake.night);
+    const paper = mix(vec3(0.043, 0.068, 0.104), vec3(0.963, 0.922, 0.82), lake.night);
+    const ink = mix(paper, vec3(0.92, 0.965, 1), weather.active);
     const color = mix(bg, ink, inkAt(p)).toVar();
     const g = texture(surface, projection.source) as unknown as THREE.Node<'vec4'>;
     const aa = clamp(fwidth(g.a).mul(0.63), 0.00001, 0.004);
@@ -214,6 +220,14 @@ export function createLens(view: View, fluid: Fluid | null, fluidRadius: number,
       glass.addAssign(vec3(1, 0.88, 0.85).mul(window.add(kick).mul(0.88)));
       glass.addAssign(box.mul(0.34).add(line.mul(0.56)).add(sparkle.mul(2.8)));
       glass.assign(mix(glass, vec3(0.06, 0.08, 0.13), pow(rim, 7).mul(0.98)));
+      If(weather.active.greaterThan(0), () => {
+        const base = mix(bg.mul(0.56), beyond, rim.mul(0.4).add(0.29)).mul(vec3(0.73, 0.88, 1));
+        const crystal = mix(base, ink, mask.mul(0.84));
+        const bevel = smoothstep(0.004, 0.016, g.a).oneMinus();
+        const glint = bell(along.sub(0.45).mul(13)).mul(0.16).add(pow(max(dot(r, sun), 0), 44));
+        const sparkle = bevel.mul(0.43).add(pow(rim, 6)).add(glint).mul(weather.energy.add(0.94));
+        glass.assign(crystal.add(mix(vec3(0.67, 0.82, 1), tint, 0.35).mul(sparkle)));
+      });
       const polar = normalize(n.xy.add(vec2(0.00001)));
       const fire = pow(max(dot(polar, normalize(light)), 0), 9);
       const eclipse = vec3(0.006, 0.01, 0.027).add(beyond.mul(0.12))
@@ -245,7 +259,14 @@ export function createLens(view: View, fluid: Fluid | null, fluidRadius: number,
     squash.value = pour.squash;
     stream.value.set(pour.head, pour.tail, pour.stream);
     beads.value = pour.beads;
+    if (motion.study.word === 'Storm') shards.update(motion, frame, x, y, pour.size);
   }
 
-  return { fragment: surfaceFragment, composite, update, dispose: lake.dispose };
+  return {
+    fragment: surfaceFragment, composite, update, shards,
+    dispose() {
+      lake.dispose();
+      shards.dispose();
+    },
+  };
 }

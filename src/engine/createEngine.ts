@@ -22,6 +22,8 @@ export interface EngineInit {
   studio?: {
     settings: StudioSettings;
     panorama: HTMLImageElement;
+    clouds: HTMLImageElement;
+    lightning: HTMLCanvasElement;
     lettering: { canvas: HTMLCanvasElement; draw(word: string): number };
     onDraw(seconds: number, scene: string): void;
     onError(error: unknown): void;
@@ -115,7 +117,7 @@ export async function createEngine(init: EngineInit): Promise<Engine> {
   const view = createView();
   const surface = new THREE.RenderTarget(8, 8, {
     type: THREE.HalfFloatType,
-    depthBuffer: false,
+    depthBuffer: !!studio,
     generateMipmaps: false,
     minFilter: THREE.LinearFilter,
     magFilter: THREE.LinearFilter,
@@ -127,15 +129,23 @@ export async function createEngine(init: EngineInit): Promise<Engine> {
   if (lettering) lettering.flipY = false;
   let drawnWord: string | null = null;
   let letterAspect = 1;
-  const panorama = studio ? new THREE.Texture(studio.panorama) : null;
-  if (panorama) {
-    panorama.flipY = false;
-    panorama.needsUpdate = true;
+  function skyMap(image: HTMLImageElement | HTMLCanvasElement) {
+    const map = new THREE.Texture(image);
+    map.flipY = false;
+    map.needsUpdate = true;
+    return map;
   }
-  const lens = lettering && panorama ? createLens(view, fluid, fluid ? tier.bodyRadiusCells * 2 / tier.grid : 0, lettering, surface.texture, panorama) : null;
+  const maps = studio && {
+    alpine: skyMap(studio.panorama),
+    clouds: skyMap(studio.clouds),
+    lightning: skyMap(studio.lightning),
+  };
+  const lens = lettering && maps ? createLens(view, fluid, fluid ? tier.bodyRadiusCells * 2 / tier.grid : 0, lettering, surface.texture, maps) : null;
 
+  const materials: THREE.NodeMaterial[] = [];
   const quad = (fragmentNode: THREE.Node): THREE.QuadMesh => {
     const material = new THREE.NodeMaterial();
+    materials.push(material);
     material.fragmentNode = fragmentNode;
     material.depthTest = false;
     material.depthWrite = false;
@@ -260,6 +270,7 @@ export async function createEngine(init: EngineInit): Promise<Engine> {
 
     renderer.setRenderTarget(surface);
     surfaceQuad.render(renderer);
+    if (motion?.study.word === 'Storm') lens?.shards.render(renderer);
     renderer.setRenderTarget(null);
     compositeQuad.render(renderer);
     first = false;
@@ -387,7 +398,8 @@ export async function createEngine(init: EngineInit): Promise<Engine> {
       void renderer.setAnimationLoop(null);
       renderer.onDeviceLost = () => {};
       lens?.dispose();
-      panorama?.dispose();
+      if (maps) Object.values(maps).forEach(map => map.dispose());
+      materials.forEach(material => material.dispose());
       lettering?.dispose();
       surface.dispose();
       fluid?.volume.dispose();

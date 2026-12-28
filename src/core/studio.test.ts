@@ -7,8 +7,8 @@ const initial = { study: STUDIES[0], word: 'Whole', frozen: false, angle: SUN_ST
 describe('studio', () => {
   it('wraps in both directions and identifies deep links', () => {
     expect(studyAt('/light')).toBe(STUDIES[1]);
-    expect(neighbour(studyAt('/bloom/'), 1)).toBe(STUDIES[0]);
-    expect(neighbour(studyAt('/'), -1)).toBe(STUDIES[4]);
+    expect(neighbour(studyAt('/storm/'), 1)).toBe(STUDIES[0]);
+    expect(neighbour(studyAt('/'), -1)).toBe(STUDIES.at(-1));
   });
 
   it.each([[390, 844], [1920, 1080], [844, 390]])('frames the pour at %i × %i', (width, height) => {

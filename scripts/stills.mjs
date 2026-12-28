@@ -41,6 +41,7 @@ try {
     const portrait = viewport.height > viewport.width;
     await page.setViewportSize(viewport);
     for (const { path, word } of STUDIES) {
+      if (process.argv.length > 2 && !process.argv.slice(2).includes(word.toLowerCase())) continue;
       await page.goto(base + path);
       await page.waitForFunction((name) => window.stills?.scene === name, word);
       const { full, thumb } = await page.evaluate(() => window.stills);

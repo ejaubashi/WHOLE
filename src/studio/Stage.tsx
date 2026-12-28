@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useEffectEvent, useRef, type PointerEvent } from 'react';
 import { neighbour, POUR_SECONDS, type StudioSettings } from '@/core/studio';
 import type { Engine } from '@/engine/createEngine';
+import { createLightning } from './lightning';
 import { createLettering } from './lettering';
 
 export type StageStatus = 'loading' | 'live' | 'poster';
@@ -20,6 +21,13 @@ const keys = new Map<string, readonly [number, number]>([
   ['ArrowLeft', [-0.24, 0]], ['ArrowRight', [0.24, 0]],
   ['ArrowUp', [0, 0.24]], ['ArrowDown', [0, -0.24]],
 ]);
+
+async function loadSky(name: string) {
+  const image = new window.Image();
+  image.src = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ''}/${name}.webp`;
+  await image.decode();
+  return image;
+}
 
 export function Stage({ settings, status, onStatus, onTime }: Props) {
   const router = useRouter();
@@ -54,11 +62,10 @@ export function Stage({ settings, status, onStatus, onTime }: Props) {
     }
 
     async function start(target: HTMLDivElement) {
-      const panorama = new window.Image();
-      panorama.src = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ''}/alpine.webp`;
-      const [{ createEngine }] = await Promise.all([
+      const [{ createEngine }, panorama, clouds] = await Promise.all([
         import('@/engine/createEngine'),
-        panorama.decode(),
+        loadSky('alpine'),
+        loadSky('tempest'),
         document.fonts.load('500 48px "Bodoni Moda"'),
       ]);
       if (cancelled) return;
@@ -82,7 +89,7 @@ export function Stage({ settings, status, onStatus, onTime }: Props) {
         },
         studio: {
           settings: current(),
-          panorama,
+          panorama, clouds, lightning: createLightning(),
           lettering: createLettering(),
           onError: fail,
           onDraw(seconds, scene) {
@@ -135,7 +142,7 @@ export function Stage({ settings, status, onStatus, onTime }: Props) {
       className="stage"
       data-status={status}
       role="group"
-      aria-label={settings.cue ? 'Whole, a film in five scenes' : interactive
+      aria-label={settings.cue ? 'Whole, a film in liquid light' : interactive
         ? `Liquid sculpture, ${settings.word}. ${settings.study.gesture} or hold an arrow key.`
         : `Still liquid sculpture, ${status === 'poster' ? settings.study.word : settings.word}.`}
       tabIndex={interactive ? 0 : undefined}

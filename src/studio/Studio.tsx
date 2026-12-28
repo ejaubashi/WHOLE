@@ -232,9 +232,9 @@ export function Studio({ children }: { children: ReactNode }) {
             <button type="button" className="round" aria-label="Close" onClick={() => about.current?.close()}><Icon name="close" /></button>
           </div>
           <h2 id="about-title">Whole</h2>
-          <p>A drop falls over a mountain lake. Follow it through five scenes as it catches the sun, gathers rings and unfolds into petals.</p>
-          {status === 'poster' ? <p>This browser is showing stills from all five scenes.</p> : (
-            <p>Choose a scene or scroll to the next one. Drag the glass or focus it and hold an arrow key. Freeze a fold, move the sun or use Aa to set your own word. Play film takes you through all five scenes in 45 seconds.</p>
+          <p>A drop falls over a mountain lake. Follow it as it catches the sun, gathers rings, blooms and shatters in a storm.</p>
+          {status === 'poster' ? <p>This browser is showing stills from all {STUDIES.length} scenes.</p> : (
+            <p>Choose a scene or scroll to the next one. Drag the glass or focus it and hold an arrow key. Freeze a fold, move the sun or use Aa to set your own word. Play film takes you through all {STUDIES.length} scenes in {DURATION} seconds.</p>
           )}
         </article>
       </dialog>

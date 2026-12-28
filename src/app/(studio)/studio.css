@@ -81,7 +81,7 @@
   filter: blur(6px);
   opacity: 0.62;
 }
-[data-scene=Orbit] .first-word { background: #060c20 !important; color: #fff; }
+:is([data-scene=Orbit],[data-scene=Storm]) .first-word { background: #060c20 !important; color: #fff; }
 .poster { object-fit: cover; object-position: 50% 41.5%; }
 .studio::before {
   content: "";
@@ -139,15 +139,15 @@
   border-radius: 50%;
   transition: background 180ms, color 180ms, border-color 180ms;
 }
-.studio:has([data-study=Orbit]) .mast,
-.studio[data-scene=Orbit]:not(:has([data-study])) .mast,
+.studio:has([data-study=Orbit],[data-study=Storm]) .mast,
+.studio:is([data-scene=Orbit],[data-scene=Storm]):not(:has([data-study])) .mast,
 .controls, .transport {
   color: #fff;
   --line: rgb(255 255 255 / 45%);
 }
-.studio:has([data-study=Orbit])::before,
-.studio[data-scene=Orbit]:not(:has([data-study]))::before {
-  background: linear-gradient(0deg, #010414d9, transparent 32%);
+.studio:has([data-study=Orbit],[data-study=Storm])::before,
+.studio:is([data-scene=Orbit],[data-scene=Storm]):not(:has([data-study]))::before {
+  background: linear-gradient(180deg, #010414b8, transparent 22%), linear-gradient(0deg, #010414d9, transparent 32%);
 }
 .controls, .transport { bottom: max(env(safe-area-inset-bottom), clamp(26px, 5.2vh, 65px)); height: 60px; }
 .controls .hint { gap: 10px; font-size: 14px; pointer-events: none; }
@@ -262,9 +262,9 @@
 .studio h2 { font: 500 60px/1.1 var(--serif); letter-spacing: -0.045em; margin: 26px 0 14px; }
 .studio p { font-size: 17px; line-height: 1.5; margin: 0; }
 .studio p + p { margin-top: 20px; color: #444951; font-size: 15px; }
-.studio .scenes { width: min(1320px, 94vw); }
+.studio .scenes { width: min(1520px, 94vw); }
 .scenes h2 { margin: 0; font-size: clamp(36px, 3.5vw, 56px); }
-.scenes nav { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1vw; margin-top: 30px; }
+.scenes nav { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 24px min(1vw, 14px); margin-top: 30px; }
 .scenes a { flex-direction: column; align-items: stretch; gap: 15px; border-radius: 10px; }
 .scenes img {
   width: 100%;
