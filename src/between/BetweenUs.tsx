@@ -12,17 +12,19 @@ const subscribe = (notify: () => void) => {
   return () => window.removeEventListener('hashchange', notify);
 };
 const readHash = () => window.location.hash;
+const limitTilt = (pitch: number) => clamp(pitch, -.86, .86);
 
 export function BetweenUs() {
   const hash = useSyncExternalStore(subscribe, readHash, () => '');
   return <Composer key={hash} hash={hash} />;
 }
 
-function Artwork({ first, reply, angle }: { first: Mark; reply: Mark; angle: number }) {
+function Artwork({ first, reply, angle, tilt }: { first: Mark; reply: Mark; angle: number; tilt: number }) {
+  const silk = useRef<HTMLCanvasElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const renderer = useRef<ReturnType<typeof createField> | null>(null);
   const [loaded, setLoaded] = useState(false);
-  const paint = useEffectEvent(() => renderer.current?.paint(angle));
+  const paint = useEffectEvent(() => renderer.current?.paint(angle, tilt));
   const prepare = useEffectEvent(() => renderer.current?.assemble(first, reply));
 
   useEffect(() => {
@@ -36,7 +38,7 @@ function Artwork({ first, reply, angle }: { first: Mark; reply: Mark; angle: num
       if (disposed) return;
       const ctx = element.getContext('2d', { alpha: false });
       if (!ctx) return;
-      renderer.current = createField(element, ctx);
+      renderer.current = createField(element, ctx, silk.current!);
       renderer.current.resize();
       prepare();
       paint();
@@ -46,6 +48,7 @@ function Artwork({ first, reply, angle }: { first: Mark; reply: Mark; angle: num
     return () => {
       disposed = true;
       observer.disconnect();
+      renderer.current?.dispose();
       renderer.current = null;
     };
   }, []);
@@ -53,11 +56,12 @@ function Artwork({ first, reply, angle }: { first: Mark; reply: Mark; angle: num
     renderer.current?.assemble(first, reply);
     paint();
   }, [first, reply]);
-  useEffect(() => { renderer.current?.paint(angle); }, [angle]);
+  useEffect(() => { renderer.current?.paint(angle, tilt); }, [angle, tilt]);
   return (
     <>
       {!loaded && <span className="bu-placeholder">{first.word}{reply.word && ' / ' + reply.word}</span>}
-      <canvas ref={canvas} aria-label="Sculpture made from the two strokes" />
+      <canvas ref={silk} className="bu-silk" aria-hidden="true" />
+      <canvas ref={canvas} className="bu-particles" aria-label="Sculpture made from the two strokes" />
     </>
   );
 }
@@ -125,10 +129,11 @@ function Composer({ hash }: { hash: string }) {
   const [first, setFirst] = useState<Mark>(() => piece?.first ?? { word: 'STILL', stroke: gesture(0, false) });
   const [reply, setReply] = useState<Mark>(() => piece?.reply ?? { word: invited ? '' : 'HERE', stroke: gesture(0, true) });
   const [angle, setAngle] = useState(invited ? 0 : 45);
+  const [tilt, setTilt] = useState(0);
   const [playing, setPlaying] = useState(false);
   const frame = useRef(0);
   const clock = useRef(0);
-  const drag = useRef<{ x: number; angle: number } | null>(null);
+  const drag = useRef<{ x: number; y: number; angle: number; tilt: number } | null>(null);
   const complete = !!(first.word && reply.word);
   const view = !first.word ? 90 : !reply.word ? 0 : angle;
 
@@ -141,15 +146,17 @@ function Composer({ hash }: { hash: string }) {
     stop();
     setAngle(n);
   }
-  function seek(target: number) {
+  function seek(target: number, resetTilt = true) {
     stop();
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      if (resetTilt) setTilt(0);
       setAngle(target);
       return;
     }
     const start = performance.now();
     function advance(now: number) {
       const t = clamp((now - start) / 820);
+      if (resetTilt) setTilt(tilt * (1 - smooth(t)));
       setAngle(angle + (target - angle) * smooth(t));
       if (t < 1) frame.current = requestAnimationFrame(advance);
     }
@@ -159,6 +166,7 @@ function Composer({ hash }: { hash: string }) {
     cancelAnimationFrame(frame.current);
     setPlaying(!playing);
     if (playing) return;
+    setTilt(0);
     const start = performance.now() - clock.current * 1000;
     function advance(now: number) {
       clock.current = Math.max(0, (now - start) / 1000);
@@ -181,7 +189,7 @@ function Composer({ hash }: { hash: string }) {
       document.removeEventListener('visibilitychange', pause);
     };
   }, []);
-  const prompt = !first.word ? 'Enter a first word' : !reply.word ? 'Type your reply and draw a stroke' : 'Drag to turn the sculpture';
+  const prompt = !first.word ? 'Enter a first word' : !reply.word ? 'Type your reply and draw a stroke' : 'Drag to turn or tilt';
   return (
     <main className="between">
       <header>
@@ -202,18 +210,20 @@ function Composer({ hash }: { hash: string }) {
           if (!e.isPrimary || e.button !== 0 || !complete) return;
           stop();
           e.currentTarget.setPointerCapture(e.pointerId);
-          drag.current = { x: e.clientX, angle };
+          drag.current = { x: e.clientX, y: e.clientY, angle, tilt };
         }}
         onPointerMove={e => {
           if (!e.isPrimary || !drag.current) return;
-          setAngle(clamp(drag.current.angle + (e.clientX - drag.current.x) * 135 / e.currentTarget.clientWidth, 0, 90));
+          const { x, y, angle: start, tilt: pitch } = drag.current;
+          setAngle(clamp(start + (e.clientX - x) * 105 / e.currentTarget.clientWidth, 0, 90));
+          setTilt(limitTilt(pitch + (e.clientY - y) * 3 / e.currentTarget.clientHeight));
         }}
         onLostPointerCapture={() => {
           drag.current = null;
           const close = Math.round(angle / 45) * 45;
-          if (Math.abs(close - angle) < 7) seek(close);
+          if (close !== angle && Math.abs(close - angle) < 5) seek(close, false);
         }}>
-        <Artwork first={first} reply={reply} angle={view} />
+        <Artwork first={first} reply={reply} angle={view} tilt={tilt} />
       </section>
       <span hidden id="word-help">Up to six letters A to Z or numbers.</span>
       <span hidden id="stroke-help">Draw across the line or press Enter to vary it.</span>
@@ -222,8 +232,17 @@ function Composer({ hash }: { hash: string }) {
         <div className="bu-turner">
           {hash && !piece && <span role="alert">This link is incomplete. Showing the example.</span>}
           <label htmlFor="rotation">{prompt}</label>
+          <span hidden id="tilt-help">Shift and Up or Down tilt the knot. Choose Between us to reset the view.</span>
           <input type="range" min="0" max="90" value={view} step="0.1" id="rotation" aria-label="Angle of view"
-            aria-valuetext={Math.round(view) + ' degrees'} disabled={!complete} onChange={e => position(+e.target.value)} />
+            aria-describedby="tilt-help" aria-keyshortcuts="Shift+ArrowUp Shift+ArrowDown"
+            aria-valuetext={Math.round(view) + ' degrees' + (tilt ? ', tilt ' + Math.round(tilt * 180 / Math.PI) + ' degrees' : '')}
+            disabled={!complete} onChange={e => position(+e.target.value)}
+            onKeyDown={event => {
+              if (!event.shiftKey || !['ArrowUp', 'ArrowDown'].includes(event.key)) return;
+              event.preventDefault();
+              stop();
+              setTilt(limitTilt(tilt + (event.key === 'ArrowUp' ? -.1 : .1)));
+            }} />
           <nav aria-label="Views">
             {['First word', 'Between us', 'Reply'].map((name, i) => (
               <button key={name} disabled={!complete} aria-pressed={Math.abs(view - i * 45) < 0.8}

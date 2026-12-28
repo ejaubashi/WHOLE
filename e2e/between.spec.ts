@@ -7,7 +7,7 @@ test('Between Us carries both gestures between independent browser sessions', as
   await page.getByRole('link', { name: 'Between Us' }).click();
   await expect(page).toHaveURL(/\/between-us\/$/);
   const scene = page.locator('.bu-turn');
-  await expect(scene.locator('canvas')).toHaveAttribute('width', /\d+/);
+  await expect(scene.locator('.bu-particles')).toHaveAttribute('width', /\d+/);
   const initial = await scene.screenshot();
   const first = page.getByRole('textbox', { name: 'First word' });
   const reply = page.getByRole('textbox', { name: 'Reply' });
@@ -61,5 +61,50 @@ test('Between Us carries both gestures between independent browser sessions', as
   await expect(first).toHaveValue('STILL');
   await page.getByRole('link', { name: 'Whole gallery' }).click();
   await expect(page.getByRole('button', { name: 'Scenes' })).toBeVisible();
+  expect(await page.pageErrors()).toEqual([]);
+});
+
+test('turn and tilt the knot independently, then reset the view', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('./between-us/');
+  const stage = page.locator('.bu-turn');
+  const silk = stage.locator('.bu-silk');
+  await expect(silk).toHaveCSS('opacity', '1');
+  const initial = await stage.screenshot();
+  const box = (await stage.boundingBox())!;
+  const x = box.x + box.width / 2, y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y + box.height * .18, { steps: 3 });
+  await page.mouse.up();
+  const angle = page.getByRole('slider');
+  await expect(angle).toHaveValue('45');
+  await expect(angle).toHaveAttribute('aria-valuetext', /tilt/);
+  await expect.poll(async () => (await stage.screenshot()).equals(initial)).toBe(false);
+  await page.getByRole('button', { name: 'Between us' }).click();
+  await expect(angle).toHaveAttribute('aria-valuetext', '45 degrees');
+  await expect.poll(async () => (await stage.screenshot()).equals(initial)).toBe(true);
+  await angle.press('Shift+ArrowDown');
+  await expect(angle).toHaveAttribute('aria-valuetext', '45 degrees, tilt 6 degrees');
+  await angle.press('End');
+  await expect(silk).toHaveCSS('opacity', '0');
+  await expect(stage.locator('.bu-particles')).toHaveCSS('opacity', '1');
+  expect(await page.pageErrors()).toEqual([]);
+});
+
+test('the particle knot remains interactive without WebGL', async ({ page }) => {
+  await page.addInitScript(() => {
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...args: unknown[]) {
+      return type === 'webgl2' ? null : Reflect.apply(getContext, this, [type, ...args]);
+    };
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('./between-us/');
+  const stage = page.locator('.bu-turn');
+  await expect(stage.locator('.bu-silk')).toHaveCSS('opacity', '0');
+  const initial = await stage.screenshot();
+  await page.getByRole('slider').press('Shift+ArrowUp');
+  await expect.poll(async () => (await stage.screenshot()).equals(initial)).toBe(false);
   expect(await page.pageErrors()).toEqual([]);
 });

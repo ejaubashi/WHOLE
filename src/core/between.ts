@@ -64,23 +64,3 @@ export function filmAngle(time: number) {
   if (time < 8.05) return 90;
   return 90 - 45 * smooth(clamp((time - 8.05) / 2.45));
 }
-
-// Both hands bend the same ribbon, and each word changes its proportions.
-export function section(u: number, first: number[], reply: number[], inkA: number, inkB: number) {
-  const sample = (stroke: number[]) => {
-    const p = u * (SAMPLES - 1);
-    const i = Math.floor(p);
-    return stroke[i]! + (stroke[Math.min(SAMPLES - 1, i + 1)]! - stroke[i]!) * (p - i);
-  };
-  const { sin, cos, PI } = Math;
-  const q = u * 2 * PI, ease = sin(PI * u) ** 2;
-  const a = sample(first), b = sample(reply);
-  const twist = q * 1.5 + 0.69 * sin(2 * q - 0.6) + (a * 1.35 - b * 1.7) * ease;
-  return {
-    q, twist, phase: 2.06 + 0.14 * a + 0.12 * b,
-    radius: 0.29 + 0.04 * cos(q * 3 - 0.4) + 0.097 * a * ease + 0.09 * (inkA - 0.23) * sin(q * 4),
-    wave: 0.15 * sin(q * 2 - 0.55) + 0.096 * b * ease + 0.14 * (inkB - 0.21) * cos(q * 3),
-    width: 0.131 + 0.026 * cos(3 * q + 0.2) + 0.04 * b * ease,
-    sheen: 0.12 + 0.83 * (0.5 + 0.5 * cos(q * 3 - 0.35 + b * ease * 1.4)) ** 1.7,
-  };
-}

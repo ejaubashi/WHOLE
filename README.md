@@ -19,7 +19,9 @@ Each piece has its own material and silhouette. A soft shadow and a narrow spect
 
 ## Between Us
 
-[Between Us](https://ejaubashi.github.io/WHOLE/between-us/) turns two words and two drawn lines into a ribbon of light. Change either word, draw over its line or focus the line and press Enter. Drag the sculpture, use the angle slider or choose **Play** to turn from one word to the other.
+[Between Us](https://ejaubashi.github.io/WHOLE/between-us/) turns two words and two drawn lines into a continuous three-loop knot. Change either word, draw over its line or focus the line and press Enter. Both strokes shape the width and twist of the ribbon.
+
+Drag sideways to turn from one word to the other, or up and down to tilt the knot. With the slider focused, use Shift and the up or down arrow to tilt. Choose **Between us** to reset the view or **Play** to watch the transformation. Browsers without WebGL 2 draw the same knot with particles.
 
 Choose **Invite** and copy the link to share your first word and stroke. The recipient can add a reply and send a new link back. **Include both words** shares the finished piece immediately. The words and strokes travel in the URL fragment. Anyone with the link can see its contents.
 

@@ -65,7 +65,15 @@
 
 .bu-turn { position: relative; cursor: grab; min-height: 0; touch-action: pinch-zoom; user-select: none; }
 .bu-turn:active { cursor: grabbing; }
-.bu-turn canvas { height: 100%; width: 100%; position: absolute; inset: 0; mix-blend-mode: multiply; }
+.bu-turn canvas { position: absolute; pointer-events: none; }
+.bu-particles { height: 100%; width: 100%; inset: 0; mix-blend-mode: multiply; }
+.bu-silk {
+  width: var(--diameter);
+  height: var(--diameter);
+  top: calc(50% - var(--diameter) * .046);
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
 .bu-placeholder {
   position: absolute;
   inset: 0;
@@ -76,12 +84,15 @@
 .bu-turn::after {
   content: '';
   position: absolute;
-  bottom: var(--base, 3.5%);
-  left: 30%;
-  width: 40%;
-  height: 9%;
+  top: calc(50% + var(--diameter) * .418);
+  left: 50%;
+  width: calc(var(--diameter) * .76);
+  height: calc(var(--diameter) * .11);
+  transform: translate(-50%, -50%);
   pointer-events: none;
-  background: radial-gradient(closest-side, #3f388e26, transparent);
+  background: radial-gradient(closest-side at 38% 50%, #423eaf27, transparent),
+    radial-gradient(closest-side at 66% 48%, #b2706626, transparent),
+    radial-gradient(closest-side, #2524431a, transparent);
   filter: blur(8px);
   opacity: var(--strength, 0);
 }
