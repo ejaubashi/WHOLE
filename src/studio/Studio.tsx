@@ -37,7 +37,8 @@ export function Studio({ children }: { children: ReactNode }) {
   const dock = useRef<HTMLDivElement>(null);
   const about = useRef<HTMLDialogElement>(null);
   const word = words[study.path] || study.word;
-  const replayLabel = study.word === 'Abyss' ? 'Replay dive' : 'Replay pour';
+  const replayLabel = study.word === 'Aurora' ? 'Replay rise' : study.word === 'Abyss' ? 'Replay dive' : 'Replay pour';
+  const crossing = study.word === 'Storm' ? 'Dive' : study.word === 'Abyss' ? 'Rise' : null;
   const film = status === 'live' ? cue : null;
   const settings = useMemo(() => ({
     study, word, frozen: film ? paused : frozen, angle, replay, cue: film,
@@ -215,11 +216,11 @@ export function Studio({ children }: { children: ReactNode }) {
           </span>
           {([-1, 1] as const).map((step) => {
             const next = neighbour(study, step);
-            const dive = step === 1 && study.word === 'Storm' && !frozen && status === 'live';
+            const action = step === 1 && !frozen && status === 'live' ? crossing : null;
             return (
-              <Link key={step} href={next.path} className={dive ? 'dive-button' : 'round'} scroll={false}
-                aria-label={`${dive ? 'Dive, ' : ''}${step === 1 ? 'Next' : 'Previous'} study, ${next.word}`}>
-                {dive && 'Dive'}
+              <Link key={step} href={next.path} className={action ? 'crossing-button' : 'round'} data-action={action} scroll={false}
+                aria-label={`${action ? action + ', ' : ''}${step === 1 ? 'Next' : 'Previous'} study, ${next.word}`}>
+                {action}
                 <Icon name={step === 1 ? 'next' : 'prev'} />
               </Link>
             );
@@ -235,7 +236,7 @@ export function Studio({ children }: { children: ReactNode }) {
             <button type="button" className="round" aria-label="Close" onClick={() => about.current?.close()}><Icon name="close" /></button>
           </div>
           <h2 id="about-title">Whole</h2>
-          <p>A drop falls over a mountain lake. Follow it as it catches the sun, gathers rings and blooms. When lightning breaks the glass, dive beneath the surface.</p>
+          <p>A drop falls over a mountain lake. Follow it as it catches the sun, gathers rings and blooms. When lightning breaks the glass, dive beneath the surface. Rise into the northern lights and paint the sky with stars.</p>
           {status === 'poster' ? <p>This browser is showing stills from all {STUDIES.length} scenes.</p> : (
             <p>Choose a scene or scroll to the next one. Drag the glass or focus it and hold an arrow key. Freeze a fold, move the sun or use Aa to set your own word. Play film takes you through all {STUDIES.length} scenes in {DURATION} seconds.</p>
           )}

@@ -6,6 +6,7 @@ export const STUDIES = [
   { path: '/bloom/', word: 'Bloom', gesture: 'Hold to open the petals' },
   { path: '/storm/', word: 'Storm', gesture: 'Tap to summon lightning' },
   { path: '/abyss/', word: 'Abyss', gesture: 'Drag to guide the current' },
+  { path: '/aurora/', word: 'Aurora', gesture: 'Drag to paint the sky' },
 ] as const;
 
 export type Study = (typeof STUDIES)[number];
@@ -43,6 +44,24 @@ export function diveAt(t: number) {
   };
 }
 
+export const RISE_LEAD = 2.1;
+export const RISE_END = 2.25;
+export const RISE_TIME = STUDIES.findIndex(study => study.word === 'Aurora') * SHOT_SECONDS;
+
+// The camera swims past the bell, breaks the surface, then settles above
+// the lake. Both passes use this same waterline when playing or scrubbing.
+export function riseAt(t: number) {
+  return {
+    t,
+    phase: t < -0.38 ? 'ascend' : t < 0.5 ? 'surface' : 'sky',
+    boundary: CENTRE_Y + 1.65 * t,
+    lift: smooth(-RISE_LEAD, 0.25, t),
+    title: 1 - smooth(-1.97, -1.08, t) + smooth(0.62, 1.85, t),
+    unfurl: smooth(0.06, 1.96, t),
+    settle: smooth(-0.25, RISE_END, t),
+  };
+}
+
 // The edit is at the deepest point of the camera move. Derive the entire
 // shot from the playhead so dragging backwards has the same timing.
 export function filmAt(time: number) {
@@ -53,14 +72,18 @@ export function filmAt(time: number) {
   const study = STUDIES[index]!;
   const offset = seconds - DIVE_TIME;
   const dive = offset >= -DIVE_LEAD && offset <= DIVE_END ? diveAt(offset) : null;
-  const into = index > 0 && study.word !== 'Abyss' ? 1 - smooth(0, CUT_SECONDS, local) : 0;
-  const out = index < STUDIES.length - 1 && study.word !== 'Storm' ? smooth(SHOT_SECONDS - CUT_SECONDS, SHOT_SECONDS, local) : 0;
+  const ascent = seconds - RISE_TIME;
+  const rise = ascent >= -RISE_LEAD && ascent <= RISE_END ? riseAt(ascent) : null;
+  const crossing = dive || rise;
+  const into = index > 0 && !crossing ? 1 - smooth(0, CUT_SECONDS, local) : 0;
+  const out = index < STUDIES.length - 1 && !crossing ? smooth(SHOT_SECONDS - CUT_SECONDS, SHOT_SECONDS, local) : 0;
   const move = smooth(0.5, 8.5, local);
   const sweep = Math.sin(phase * Math.PI);
   // Match the angle of the incoming underwater shafts before contact.
-  const lightMove = study.word === 'Storm' ? move * (1 - smooth(-DIVE_LEAD, 0, offset)) : move;
+  const lightMove = dive && offset < 0 ? move * (1 - smooth(-DIVE_LEAD, 0, offset))
+    : rise && ascent < 0 ? move * (1 - smooth(-RISE_LEAD, 0, ascent)) : move;
   return {
-    study, dive,
+    study, dive, rise,
     index,
     local,
     passage: into + out,

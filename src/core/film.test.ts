@@ -1,22 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { CENTRE_Y, CUT_SECONDS, DIVE_END, DIVE_LEAD, DIVE_TIME, DURATION, filmAt, SHOT_SECONDS, STUDIES, timecode } from './film';
+import { CENTRE_Y, CUT_SECONDS, DIVE_END, DIVE_LEAD, DIVE_TIME, DURATION, RISE_TIME, filmAt, SHOT_SECONDS, STUDIES, timecode } from './film';
 import { POUR_SECONDS, StudioMotion, SUN_START } from './studio';
 
 const settings = { study: STUDIES[2], word: 'Rain', frozen: false, angle: SUN_START, replay: 0 };
 
 describe('film', () => {
-  it('starts on Whole, hides each cut at the peak of the move and finishes on Abyss', () => {
+  it('starts on Whole, hides each cut at the peak of the move and finishes on Aurora', () => {
     expect(filmAt(-1)).toMatchObject({ study: STUDIES[0], local: 0, passage: 0 });
     for (let i = 1; i < STUDIES.length; i++) {
       const cut = SHOT_SECONDS * i;
       expect(filmAt(cut - 0.001).study).toBe(STUDIES[i - 1]);
-      const passage = cut === DIVE_TIME ? 0 : 1;
+      const passage = cut === DIVE_TIME || cut === RISE_TIME ? 0 : 1;
       expect(filmAt(cut - 0.001).passage).toBeCloseTo(passage);
       expect(filmAt(cut)).toMatchObject({ study: STUDIES[i], local: 0, passage });
       expect(filmAt(cut + CUT_SECONDS).passage).toBeCloseTo(0);
     }
     expect(filmAt(DURATION + 5)).toMatchObject({ study: STUDIES.at(-1), passage: 0, complete: true, bloom: 1 });
-    expect(timecode(DURATION)).toBe('1:03');
+    expect(timecode(DURATION)).toBe('1:12');
     expect(timecode(6.99)).toBe('0:06');
   });
 
@@ -38,7 +38,7 @@ describe('film', () => {
     expect(m.seconds).toBe(15);
     m.advance(100);
     expect(m.seconds).toBe(DURATION);
-    expect(m.word).toBe('Abyss');
+    expect(m.word).toBe('Aurora');
     m.configure({ ...settings, frozen: true });
     expect(m.shot).toBeNull();
     expect(m.study).toBe(settings.study);

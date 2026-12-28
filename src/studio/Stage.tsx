@@ -62,11 +62,12 @@ export function Stage({ settings, status, onStatus, onTime }: Props) {
     }
 
     async function start(target: HTMLDivElement) {
-      const [{ createEngine }, panorama, clouds, canyon] = await Promise.all([
+      const [{ createEngine }, panorama, clouds, canyon, midnight] = await Promise.all([
         import('@/engine/createEngine'),
         loadSky('alpine'),
         loadSky('tempest'),
         loadSky('canyon'),
+        loadSky('midnight'),
         document.fonts.load('500 48px "Bodoni Moda"'),
       ]);
       if (cancelled) return;
@@ -90,10 +91,10 @@ export function Stage({ settings, status, onStatus, onTime }: Props) {
         },
         studio: {
           settings: current(),
-          panorama, clouds, canyon, lightning: createLightning(),
+          panorama, clouds, canyon, midnight, lightning: createLightning(),
           lettering: createLettering(),
           onError: fail,
-          onDraw(seconds, scene, dive) {
+          onDraw(seconds, scene, dive, rise) {
             if (cancelled) return;
             if (!canvas.dataset.backend) {
               canvas.dataset.backend = created.info.backend;
@@ -103,6 +104,10 @@ export function Stage({ settings, status, onStatus, onTime }: Props) {
             if (canvas.dataset.dive !== dive) {
               if (dive) canvas.dataset.dive = dive;
               else delete canvas.dataset.dive;
+            }
+            if (canvas.dataset.rise !== rise) {
+              if (rise) canvas.dataset.rise = rise;
+              else delete canvas.dataset.rise;
             }
             if (current().cue) reportTime(seconds);
             const phase = seconds < POUR_SECONDS ? 'pour' : 'settled';

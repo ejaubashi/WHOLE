@@ -7,6 +7,7 @@ import { pickTier, type BackendKind } from '@/core/quality';
 import { TARGET_MS, framePlan, refreshIntervalMs } from '@/core/refresh';
 import { CENTRE_Y } from '@/core/film';
 import { framing, StudioMotion, type StudioSettings } from '@/core/studio';
+import { createAurora } from './aurora';
 import { createAbyss } from './abyss';
 import { createLens } from './lens';
 import { createComposite } from './composite';
@@ -25,9 +26,10 @@ export interface EngineInit {
     panorama: HTMLImageElement;
     clouds: HTMLImageElement;
     canyon: HTMLImageElement;
+    midnight: HTMLImageElement;
     lightning: HTMLCanvasElement;
     lettering: { canvas: HTMLCanvasElement; draw(word: string): number };
-    onDraw(seconds: number, scene: string, dive?: string): void;
+    onDraw(seconds: number, scene: string, dive?: string, rise?: string): void;
     onError(error: unknown): void;
   };
 }
@@ -141,6 +143,7 @@ export async function createEngine(init: EngineInit): Promise<Engine> {
     alpine: skyMap(studio.panorama),
     clouds: skyMap(studio.clouds),
     canyon: skyMap(studio.canyon),
+    midnight: skyMap(studio.midnight),
     lightning: skyMap(studio.lightning),
   };
   const lens = lettering && maps ? createLens(view, fluid, fluid ? tier.bodyRadiusCells * 2 / tier.grid : 0, lettering, surface.texture, maps) : null;
@@ -161,7 +164,10 @@ export async function createEngine(init: EngineInit): Promise<Engine> {
 
   const abyss = lens && maps && lettering ? createAbyss(view, maps.canyon, lettering, lens.noise) : null;
   const deepQuad = abyss && quad(abyss.fragment(), true);
-  let prepared = false;
+  const aurora = lens && maps && lettering ? createAurora(view, maps.midnight, lettering, lens.noise, surface.texture) : null;
+  const polarQuad = aurora && quad(aurora.fragment());
+  const prepared = new Set<THREE.QuadMesh>();
+  let compiling = false;
 
   const governor = new Governor({ ...DEFAULT_GOVERNOR, budgetMs: plan.budgetMs, levels: tier.levels, startLevel: tier.startLevel });
   const frames = new Series(900);
@@ -226,20 +232,27 @@ export async function createEngine(init: EngineInit): Promise<Engine> {
     timeS += dt;
     view.time.value = motion?.seconds ?? timeS;
     const dive = motion?.dive;
-    const underwater = dive ? dive.submerged : motion?.study.word === 'Abyss';
-    const split = !!dive && !underwater && dive.boundary < 1.22;
+    const rise = motion?.rise;
+    const underwater = rise ? rise.phase === 'ascend' : dive ? dive.submerged : motion?.study.word === 'Abyss';
+    const polar = rise ? rise.phase !== 'ascend' : motion?.study.word === 'Aurora';
+    const split = rise ? rise.phase === 'surface' : !!dive && !underwater && dive.boundary < 1.22;
     if (motion && lens && studio && lettering) {
       if (motion.word !== drawnWord) {
         drawnWord = motion.word;
         letterAspect = studio.lettering.draw(drawnWord);
         lettering.needsUpdate = true;
       }
-      if (!underwater) lens.update(motion, cssWidth, cssHeight, letterAspect);
+      if (polar) aurora?.update(motion, cssWidth, cssHeight, letterAspect);
+      else if (!underwater) lens.update(motion, cssWidth, cssHeight, letterAspect);
       if (underwater || split) abyss?.update(motion, cssWidth, cssHeight, letterAspect);
-      // Compile the underwater pass before the waterline enters the shot.
-      if (deepQuad && !prepared && motion.study.word === 'Storm') {
-        prepared = true;
-        void renderer.compileAsync(deepQuad, deepQuad.camera).catch(studio.onError);
+
+      // Warm the next pass before meeting the waterline. The renderer
+      // supports one asynchronous compilation at a time.
+      const next = motion.study.word === 'Storm' ? deepQuad : motion.study.word === 'Abyss' ? polarQuad : null;
+      if (next && !compiling && !prepared.has(next)) {
+        prepared.add(next);
+        compiling = true;
+        void renderer.compileAsync(next, next.camera).catch(studio.onError).finally(() => { compiling = false; });
       }
     }
 
@@ -268,7 +281,7 @@ export async function createEngine(init: EngineInit): Promise<Engine> {
     if (!paused) strength += ((active ? 1 : 0) - strength) * (1 - Math.exp(-dt * (active ? 12 : 3)));
     view.pointerStrength.value = strength;
 
-    if (!underwater && fluid !== null && (!paused || first)) {
+    if (!underwater && !polar && fluid !== null && (!paused || first)) {
       const u = fluid.uniforms;
       const origin: Vec3 = motion
         ? [view.pointerOrigin.value.x - motion.shiftX, view.pointerOrigin.value.y - motion.shiftY, 2]
@@ -285,7 +298,13 @@ export async function createEngine(init: EngineInit): Promise<Engine> {
       source.update(timeS);
     }
 
-    if (!underwater) {
+    if (polar && aurora && polarQuad) {
+      renderer.setRenderTarget(surface);
+      aurora.render(renderer);
+      renderer.setRenderTarget(null);
+      polarQuad.render(renderer);
+      aurora.paint(renderer);
+    } else if (!underwater) {
       renderer.setRenderTarget(surface);
       surfaceQuad.render(renderer);
       if (motion?.study.word === 'Storm' && (!dive || dive.fragments > 0)) lens?.shards.render(renderer);
@@ -298,7 +317,7 @@ export async function createEngine(init: EngineInit): Promise<Engine> {
       renderer.autoClear = true;
     }
     first = false;
-    if (motion) studio?.onDraw(motion.seconds, motion.study.word, dive?.phase);
+    if (motion) studio?.onDraw(motion.seconds, motion.study.word, dive?.phase, rise?.phase);
     if (paused) return;
 
     if (queue !== null && !resolving) {
@@ -368,7 +387,7 @@ export async function createEngine(init: EngineInit): Promise<Engine> {
       if (!motion?.settings.frozen) motion?.look(x, y);
     },
     pointer(sample) {
-      if (motion?.settings.frozen || motion?.settings.cue || motion?.dive) return;
+      if (motion?.settings.frozen || motion?.settings.cue || motion?.dive || motion?.rise) return;
       if (motion) {
         // Preserve the grab point even when moves arrive faster than frames.
         const { spanX, spanY } = framing(cssWidth, cssHeight);
@@ -421,6 +440,7 @@ export async function createEngine(init: EngineInit): Promise<Engine> {
       ping?.port2.close();
       void renderer.setAnimationLoop(null);
       renderer.onDeviceLost = () => {};
+      aurora?.dispose();
       lens?.dispose();
       if (maps) Object.values(maps).forEach(map => map.dispose());
       materials.forEach(material => material.dispose());

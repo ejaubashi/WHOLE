@@ -1,5 +1,9 @@
+import { Starlight } from './starlight';
 import { RECALL_END, strikeAt } from './storm';
-import { CENTRE_Y, CUT_SECONDS, DIVE_END, DIVE_LEAD, DURATION, diveAt, filmAt, smooth, STUDIES, type Study } from './film';
+import {
+  CENTRE_Y, CUT_SECONDS, DIVE_END, DIVE_LEAD, DURATION, RISE_END, RISE_LEAD, STUDIES,
+  diveAt, filmAt, riseAt, smooth, type Study,
+} from './film';
 
 export function studyAt(path: string) {
   return STUDIES.find((study) => study.path === path || study.path === path + '/') ?? STUDIES[0];
@@ -58,7 +62,7 @@ export class StudioMotion {
   seconds: number;
   study: Study;
   private crossing = CUT_SECONDS;
-  private diving = false;
+  private transition: 'dive' | 'rise' | null = null;
   private impact = -Infinity;
   private stormStart = 0;
   wind = 0;
@@ -69,6 +73,7 @@ export class StudioMotion {
   private aimY = 0;
   lookX = 0;
   lookY = 0;
+  readonly stars = new Starlight();
   readonly waves = Array.from({ length: 3 }, () => ({ x: 0, y: 0, start: -10 }));
 
   get shot() {
@@ -77,7 +82,12 @@ export class StudioMotion {
 
   get dive() {
     if (this.settings.cue) return this.shot!.dive;
-    return this.diving ? diveAt(this.crossing) : null;
+    return this.transition === 'dive' ? diveAt(this.crossing) : null;
+  }
+
+  get rise() {
+    if (this.settings.cue) return this.shot!.rise;
+    return this.transition === 'rise' ? riseAt(this.crossing) : null;
   }
 
   private get stormAge() {
@@ -88,7 +98,7 @@ export class StudioMotion {
   get strike() {
     // When Dive interrupts a strike, finish gathering the pieces before
     // the final bolt. This avoids snapping the glass back into place.
-    if (this.diving && this.crossing < -DIVE_LEAD) {
+    if (this.transition === 'dive' && this.crossing < -DIVE_LEAD) {
       return strikeAt(RECALL_END + (this.crossing + DIVE_LEAD) * 2.5);
     }
     const dive = this.dive;
@@ -98,7 +108,7 @@ export class StudioMotion {
   }
 
   get passage() {
-    if (this.diving) return 0;
+    if (this.transition) return 0;
     return this.shot?.passage ?? (1 - smooth(0, CUT_SECONDS, Math.abs(this.crossing)));
   }
 
@@ -134,28 +144,34 @@ export class StudioMotion {
     const change = next.study !== this.settings.study;
     if (next.frozen || seeking || restart || change) this.touch(0, 0, false);
     if (change || seeking || restart) {
-      this.diving = change && !next.frozen && !seeking && !restart &&
-        this.study.word === 'Storm' && next.study.word === 'Abyss';
+      this.stars.clear();
+      this.transition = null;
       if (change) this.crossing = -CUT_SECONDS;
-      if (this.diving) {
-        const recall = this.stormAge >= 0 ? Math.max(0, RECALL_END - this.stormAge) / 2.5 : 0;
-        this.crossing = -DIVE_LEAD - recall;
+      if (change && !next.frozen && !seeking && !restart) {
+        if (this.study.word === 'Storm' && next.study.word === 'Abyss') {
+          const recall = this.stormAge >= 0 ? Math.max(0, RECALL_END - this.stormAge) / 2.5 : 0;
+          this.transition = 'dive';
+          this.crossing = -DIVE_LEAD - recall;
+        } else if (this.study.word === 'Abyss' && next.study.word === 'Aurora') {
+          this.transition = 'rise';
+          this.crossing = -RISE_LEAD;
+        }
       }
       this.impact = -Infinity;
       this.wind = 0;
       this.stormStart = this.seconds - (next.frozen ? POUR_SECONDS : 0);
     }
     this.settings = next;
-    if (restart && next.study.word === 'Abyss' && !next.frozen && !next.cue) {
-      this.study = studyAt('/storm/');
+    if (restart && !next.frozen && !next.cue && (next.study.word === 'Abyss' || next.study.word === 'Aurora')) {
+      this.transition = next.study.word === 'Aurora' ? 'rise' : 'dive';
+      this.study = neighbour(next.study, -1);
       this.word = this.study.word;
       this.ink = 1;
       this.seconds = POUR_SECONDS;
-      this.diving = true;
-      this.crossing = -DIVE_LEAD;
+      this.crossing = this.transition === 'rise' ? -RISE_LEAD : -DIVE_LEAD;
       return;
     }
-    if ((next.frozen && !this.diving) || seeking || restart) {
+    if ((next.frozen && !this.transition) || seeking || restart) {
       this.study = this.shot?.study ?? next.study;
       this.word = this.shot?.study.word ?? next.word;
       this.crossing = CUT_SECONDS;
@@ -170,6 +186,7 @@ export class StudioMotion {
 
   touch(x: number, y: number, active: boolean) {
     if (!active) {
+      this.stars.release();
       this.origin = null;
       this.pullX = this.pullY = 0;
       return;
@@ -181,6 +198,12 @@ export class StudioMotion {
       if (this.study.word === 'Storm' && this.seconds - this.impact >= 1.2 && this.strike.bolt < 0.2) {
         this.impact = this.seconds;
       }
+    }
+    if (this.study.word === 'Aurora') {
+      this.stars.trace(x, y, this.seconds);
+      this.pullX = 0.37 * Math.tanh(x * 1.8);
+      this.pullY = 0.22 * Math.tanh(y * 2.4);
+      return;
     }
     if (this.study.word === 'Abyss') {
       this.pullX = 0.52 * Math.tanh(x * 1.8);
@@ -204,8 +227,9 @@ export class StudioMotion {
       return;
     }
     this.seconds += dt;
-    this.crossing = Math.min(this.diving ? DIVE_END : CUT_SECONDS, this.crossing + dt);
-    if (this.crossing >= DIVE_END) this.diving = false;
+    const end = this.transition === 'rise' ? RISE_END : this.transition === 'dive' ? DIVE_END : CUT_SECONDS;
+    this.crossing = Math.min(end, this.crossing + dt);
+    if (this.crossing >= end) this.transition = null;
     if (this.crossing >= 0 && this.study !== study) {
       this.study = study;
       if (study.word === 'Storm') this.stormStart = this.seconds;

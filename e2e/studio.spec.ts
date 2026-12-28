@@ -37,21 +37,21 @@ test('pour, sculpt, freeze, relight and replay the same surface', async ({ page 
 });
 
 test('one continuous canvas across studies, deep links and history', async ({ page }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(120_000);
   await page.goto('./light/');
   await expect(page.getByRole('heading', { name: 'Light' })).toBeAttached();
   const canvas = page.locator('canvas');
   await expect(canvas).toHaveAttribute('data-phase', 'settled', { timeout: 20_000 });
   const original = await canvas.elementHandle();
-  for (const word of ['Touch', 'Orbit', 'Bloom', 'Storm', 'Abyss', 'Whole']) {
+  for (const word of ['Touch', 'Orbit', 'Bloom', 'Storm', 'Abyss', 'Aurora', 'Whole']) {
     await page.getByRole('link', { name: 'Next study, ' + word }).click();
     await expect(page.getByRole('heading', { name: word })).toBeAttached();
     expect(await canvas.evaluate((current, first) => current === first, original)).toBe(true);
     await expect(canvas).toHaveAttribute('data-phase', 'settled', { timeout: 20_000 });
-    await expect(canvas).toHaveAttribute('data-study', word, { timeout: word === 'Abyss' ? 30_000 : 10_000 });
+    await expect(canvas).toHaveAttribute('data-study', word, { timeout: word === 'Abyss' || word === 'Aurora' ? 30_000 : 10_000 });
   }
   await page.goBack();
-  await expect(page.getByRole('heading', { name: 'Abyss' })).toBeAttached();
+  await expect(page.getByRole('heading', { name: 'Aurora' })).toBeAttached();
   expect(await canvas.evaluate((current, first) => current === first, original)).toBe(true);
   expect(await page.pageErrors()).toEqual([]);
 });
@@ -85,6 +85,11 @@ test('a browser without a graphics context gets a navigable still', async ({ pag
   await expect.poll(() => page.locator('picture img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
   await page.getByRole('link', { name: /Next study/ }).click();
   await expect(page.locator('picture img')).toHaveAttribute('src', /light\.webp$/);
+  await page.setViewportSize({ width: 390, height: 760 });
+  await page.goto('./aurora/');
+  await expect(page.getByText('Still edition')).toBeVisible();
+  await expect.poll(() => page.locator('picture img').evaluate((img: HTMLImageElement) =>
+    img.naturalWidth > 0 && img.currentSrc.endsWith('/aurora-portrait.webp'))).toBe(true);
   expect(await page.pageErrors()).toEqual([]);
 });
 
@@ -110,10 +115,10 @@ test('film plays, pauses, seeks and returns to the custom word on the same canva
   await expect.poll(async () => Number(await range.inputValue())).toBeGreaterThan(0);
   await page.getByRole('button', { name: 'Pause film' }).click();
   await range.press('End');
-  await expect(canvas).toHaveAttribute('data-study', 'Abyss');
+  await expect(canvas).toHaveAttribute('data-study', 'Aurora');
   await expect(page.getByRole('button', { name: 'Replay film' })).toBeVisible();
   await range.press('PageDown');
-  await expect(range).toHaveAttribute('aria-valuetext', /Abyss/);
+  await expect(range).toHaveAttribute('aria-valuetext', /Aurora/);
   await range.press('Home');
   await expect(canvas).toHaveAttribute('data-study', 'Whole');
   await expect(range).toHaveValue('0');
@@ -127,14 +132,14 @@ test('film plays, pauses, seeks and returns to the custom word on the same canva
   expect(await page.pageErrors()).toEqual([]);
 });
 
-test('the mobile scene picker shows all seven stills and opens each new chapter', async ({ page }) => {
+test('the mobile scene picker shows all eight stills and opens each new chapter', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('./');
   const picker = page.getByRole('dialog', { name: 'Scenes' });
-  for (const word of ['Orbit', 'Bloom', 'Storm', 'Abyss']) {
+  for (const word of ['Orbit', 'Bloom', 'Storm', 'Abyss', 'Aurora']) {
     await page.getByRole('button', { name: 'Scenes' }).click();
-    await expect(picker.getByRole('link')).toHaveCount(7);
+    await expect(picker.getByRole('link')).toHaveCount(8);
     await expect.poll(() => picker.locator('img').evaluateAll((images: HTMLImageElement[]) =>
       images.every((image) => image.naturalWidth > 0))).toBe(true);
     await picker.getByRole('link', { name: new RegExp(word) }).click();
@@ -163,5 +168,36 @@ test('Dive and Replay dive follow the droplet through the surface on one mobile 
   await expect(canvas).toHaveAttribute('data-dive', 'fall');
   await expect(canvas).toHaveAttribute('data-dive', 'below', { timeout: 25_000 });
   expect(await canvas.evaluate((current, original) => current === original, first)).toBe(true);
+  expect(await page.pageErrors()).toEqual([]);
+});
+
+test('Rise reaches an interactive Aurora and replays on the same mobile canvas', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 390, height: 760 });
+  const errors: string[] = [];
+  page.on('console', message => {
+    if (message.type() === 'error') errors.push(message.text());
+  });
+  await page.goto('./abyss/');
+  const canvas = page.locator('canvas');
+  await expect(canvas).toHaveAttribute('data-study', 'Abyss');
+  const first = await canvas.elementHandle();
+  const rise = page.getByRole('link', { name: /Rise, Next study, Aurora/ });
+  await expect(rise).toBeInViewport();
+  await rise.click();
+  await expect(canvas).toHaveAttribute('data-rise', 'surface', { timeout: 25_000 });
+  await expect(canvas).toHaveAttribute('data-rise', 'sky');
+  await expect(canvas).toHaveAttribute('data-study', 'Aurora');
+  await expect(canvas).not.toHaveAttribute('data-rise', /.+/, { timeout: 20_000 });
+  await page.mouse.move(80, 200);
+  await page.mouse.down();
+  await page.mouse.move(270, 160, { steps: 5 });
+  await page.mouse.up();
+  await page.getByRole('group', { name: /Drag to paint the sky/ }).press('ArrowUp');
+  await page.getByRole('button', { name: 'Replay rise' }).click();
+  await expect(canvas).toHaveAttribute('data-rise', 'ascend');
+  await expect(canvas).toHaveAttribute('data-rise', 'sky', { timeout: 25_000 });
+  expect(await canvas.evaluate((current, original) => current === original, first)).toBe(true);
+  expect(errors).toEqual([]);
   expect(await page.pageErrors()).toEqual([]);
 });

@@ -7,7 +7,7 @@ const initial = { study: STUDIES[0], word: 'Whole', frozen: false, angle: SUN_ST
 describe('studio', () => {
   it('wraps in both directions and identifies deep links', () => {
     expect(studyAt('/light')).toBe(STUDIES[1]);
-    expect(neighbour(studyAt('/abyss/'), 1)).toBe(STUDIES[0]);
+    expect(neighbour(studyAt('/aurora/'), 1)).toBe(STUDIES[0]);
     expect(neighbour(studyAt('/'), -1)).toBe(STUDIES.at(-1));
   });
 
