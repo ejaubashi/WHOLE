@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type PointerEvent } from 'react';
-import { clamp, draw, filmAngle, gesture, PLAY_SECONDS, readPiece, SAMPLES, smooth, type Mark, type Point } from '@/core/between';
+import { clamp, draw, filmAngle, filmOpening, gesture, PLAY_SECONDS, readPiece, SAMPLES, smooth, type Mark, type Point } from '@/core/between';
 import { Icon, Mark as Logo } from '@/studio/Icons';
 import { createField } from './field';
 import { Share } from './Share';
@@ -19,19 +19,20 @@ export function BetweenUs() {
   return <Composer key={hash} hash={hash} />;
 }
 
-function Artwork({ first, reply, angle, tilt }: { first: Mark; reply: Mark; angle: number; tilt: number }) {
+type ArtworkProps = { first: Mark; reply: Mark; angle: number; tilt: number; opening: number };
+
+function Artwork({ first, reply, angle, tilt, opening }: ArtworkProps) {
   const silk = useRef<HTMLCanvasElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const renderer = useRef<ReturnType<typeof createField> | null>(null);
   const [loaded, setLoaded] = useState(false);
-  const paint = useEffectEvent(() => renderer.current?.paint(angle, tilt));
+  const paint = useEffectEvent(() => renderer.current?.paint(angle, tilt, opening));
   const prepare = useEffectEvent(() => renderer.current?.assemble(first, reply));
 
   useEffect(() => {
     const element = canvas.current!;
     const observer = new ResizeObserver(() => {
-      renderer.current?.resize();
-      paint();
+      if (renderer.current?.resize()) paint();
     });
     let disposed = false;
     document.fonts.load('500 500px "Bodoni Moda"').catch(() => []).then(() => {
@@ -56,7 +57,7 @@ function Artwork({ first, reply, angle, tilt }: { first: Mark; reply: Mark; angl
     renderer.current?.assemble(first, reply);
     paint();
   }, [first, reply]);
-  useEffect(() => { renderer.current?.paint(angle, tilt); }, [angle, tilt]);
+  useEffect(() => { renderer.current?.paint(angle, tilt, opening); }, [angle, tilt, opening]);
   return (
     <>
       {!loaded && <span className="bu-placeholder">{first.word}{reply.word && ' / ' + reply.word}</span>}
@@ -130,12 +131,19 @@ function Composer({ hash }: { hash: string }) {
   const [reply, setReply] = useState<Mark>(() => piece?.reply ?? { word: invited ? '' : 'HERE', stroke: gesture(0, true) });
   const [angle, setAngle] = useState(invited ? 0 : 45);
   const [tilt, setTilt] = useState(0);
+  const [opening, setOpening] = useState(0);
+  const expanded = useRef(false);
+  const moved = useRef(false);
   const [playing, setPlaying] = useState(false);
   const frame = useRef(0);
   const clock = useRef(0);
-  const drag = useRef<{ x: number; y: number; angle: number; tilt: number } | null>(null);
+  const drag = useRef<{
+    x: number; y: number; angle: number; tilt: number; diameter: number;
+    pearl: boolean; initial: number; progress: number;
+  } | null>(null);
   const complete = !!(first.word && reply.word);
   const view = !first.word ? 90 : !reply.word ? 0 : angle;
+  const centered = Math.abs(view - 45) < .8 && Math.abs(tilt) < .1;
 
   function stop() {
     cancelAnimationFrame(frame.current);
@@ -144,21 +152,32 @@ function Composer({ hash }: { hash: string }) {
   }
   function position(n: number) {
     stop();
+    expanded.current = false;
+    setOpening(0);
     setAngle(n);
   }
-  function seek(target: number, resetTilt = true) {
+  function seek(target: number, resetTilt = true, open = false) {
     stop();
+    expanded.current = open;
+    const goal = open ? 1 : 0;
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
       if (resetTilt) setTilt(0);
+      setOpening(goal);
       setAngle(target);
       return;
     }
     const start = performance.now();
+    // Approach the shared view before unfolding. Fold before turning away.
+    const turn = angle === target && (!resetTilt || !tilt) ? 0 : 820;
+    const fold = Math.abs(goal - opening) * 1180;
     function advance(now: number) {
-      const t = clamp((now - start) / 820);
-      if (resetTilt) setTilt(tilt * (1 - smooth(t)));
-      setAngle(angle + (target - angle) * smooth(t));
-      if (t < 1) frame.current = requestAnimationFrame(advance);
+      const elapsed = now - start;
+      const rotation = turn ? smooth(clamp((elapsed - (open ? 0 : fold)) / turn)) : 1;
+      const reveal = fold ? smooth(clamp((elapsed - (open ? turn : 0)) / fold)) : 1;
+      setOpening(opening + (goal - opening) * reveal);
+      if (resetTilt) setTilt(tilt * (1 - rotation));
+      setAngle(angle + (target - angle) * rotation);
+      if (elapsed < turn + fold) frame.current = requestAnimationFrame(advance);
     }
     frame.current = requestAnimationFrame(advance);
   }
@@ -171,6 +190,9 @@ function Composer({ hash }: { hash: string }) {
     function advance(now: number) {
       clock.current = Math.max(0, (now - start) / 1000);
       setAngle(filmAngle(clock.current));
+      const amount = filmOpening(clock.current);
+      expanded.current = amount >= .5;
+      setOpening(amount);
       if (clock.current < PLAY_SECONDS) frame.current = requestAnimationFrame(advance);
       else stop();
     }
@@ -189,7 +211,9 @@ function Composer({ hash }: { hash: string }) {
       document.removeEventListener('visibilitychange', pause);
     };
   }, []);
-  const prompt = !first.word ? 'Enter a first word' : !reply.word ? 'Type your reply and draw a stroke' : 'Drag to turn or tilt';
+  const prompt = !first.word ? 'Enter a first word' : !reply.word ? 'Type your reply and draw a stroke'
+    : opening >= .5 ? 'Tap or drag to fold'
+    : centered ? 'Drag to turn · Tap or pull the pearl' : 'Drag to turn · Tap to unfold';
   return (
     <main className="between">
       <header>
@@ -205,26 +229,56 @@ function Composer({ hash }: { hash: string }) {
           </button>
         </div>
       </header>
-      <section className="bu-turn" aria-label="Turn the sculpture using the slider or its three stops"
+      <button type="button" className="bu-turn" aria-label="Reveal both words" aria-pressed={opening >= .5}
+        disabled={!complete} onClick={e => {
+          if (e.detail === 0 || !moved.current) seek(45, true, !expanded.current);
+        }}
         onPointerDown={e => {
           if (!e.isPrimary || e.button !== 0 || !complete) return;
           stop();
+          moved.current = false;
           e.currentTarget.setPointerCapture(e.pointerId);
-          drag.current = { x: e.clientX, y: e.clientY, angle, tilt };
+          const box = e.currentTarget.getBoundingClientRect();
+          const diameter = parseFloat(e.currentTarget.style.getPropertyValue('--diameter')) || box.height;
+          const distance = Math.hypot(e.clientX - box.x - box.width / 2, e.clientY - box.y - box.height / 2);
+          const pearl = centered && distance < Math.max(24, diameter * .078);
+          drag.current = {
+            x: e.clientX, y: e.clientY, angle, tilt, diameter, pearl, initial: opening, progress: opening,
+          };
         }}
         onPointerMove={e => {
-          if (!e.isPrimary || !drag.current) return;
-          const { x, y, angle: start, tilt: pitch } = drag.current;
-          setAngle(clamp(start + (e.clientX - x) * 105 / e.currentTarget.clientWidth, 0, 90));
-          setTilt(limitTilt(pitch + (e.clientY - y) * 3 / e.currentTarget.clientHeight));
+          const start = drag.current;
+          if (!e.isPrimary || !start) return;
+          const dx = e.clientX - start.x, dy = e.clientY - start.y;
+          const distance = Math.hypot(dx, dy);
+          if (!moved.current) {
+            if (distance < 5) return;
+            start.pearl &&= Math.abs(dy) > Math.abs(dx);
+            moved.current = true;
+          }
+          if (start.initial > 0 || start.pearl) {
+            // Moving back toward the starting point rewinds the same leaves.
+            const direction = start.initial >= .5 ? -1 : 1;
+            start.progress = clamp(start.initial + direction * distance / (start.diameter * .34));
+            setOpening(start.progress);
+            return;
+          }
+          position(clamp(start.angle + dx * 105 / e.currentTarget.clientWidth, 0, 90));
+          setTilt(limitTilt(start.tilt + dy * 3 / e.currentTarget.clientHeight));
         }}
         onLostPointerCapture={() => {
+          const start = drag.current;
           drag.current = null;
+          if (!moved.current || !start) return;
+          if (start.initial > 0 || start.pearl) {
+            seek(45, true, start.progress >= .5);
+            return;
+          }
           const close = Math.round(angle / 45) * 45;
           if (close !== angle && Math.abs(close - angle) < 5) seek(close, false);
         }}>
-        <Artwork first={first} reply={reply} angle={view} tilt={tilt} />
-      </section>
+        <Artwork first={first} reply={reply} angle={view} tilt={tilt} opening={complete ? opening : 0} />
+      </button>
       <span hidden id="word-help">Up to six letters A to Z or numbers.</span>
       <span hidden id="stroke-help">Draw across the line or press Enter to vary it.</span>
       <footer>
@@ -232,7 +286,7 @@ function Composer({ hash }: { hash: string }) {
         <div className="bu-turner">
           {hash && !piece && <span role="alert">This link is incomplete. Showing the example.</span>}
           <label htmlFor="rotation">{prompt}</label>
-          <span hidden id="tilt-help">Shift and Up or Down tilt the knot. Choose Between us to reset the view.</span>
+          <span hidden id="tilt-help">Shift and Up or Down tilt the glass. Choose Between us to reset the view.</span>
           <input type="range" min="0" max="90" value={view} step="0.1" id="rotation" aria-label="Angle of view"
             aria-describedby="tilt-help" aria-keyshortcuts="Shift+ArrowUp Shift+ArrowDown"
             aria-valuetext={Math.round(view) + ' degrees' + (tilt ? ', tilt ' + Math.round(tilt * 180 / Math.PI) + ' degrees' : '')}
@@ -240,7 +294,7 @@ function Composer({ hash }: { hash: string }) {
             onKeyDown={event => {
               if (!event.shiftKey || !['ArrowUp', 'ArrowDown'].includes(event.key)) return;
               event.preventDefault();
-              stop();
+              position(angle);
               setTilt(limitTilt(tilt + (event.key === 'ArrowUp' ? -.1 : .1)));
             }} />
           <nav aria-label="Views">

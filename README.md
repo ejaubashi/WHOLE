@@ -19,9 +19,11 @@ Each piece has its own material and silhouette. A soft shadow and a narrow spect
 
 ## Between Us
 
-[Between Us](https://ejaubashi.github.io/WHOLE/between-us/) turns two words and two drawn lines into a continuous three-loop knot. Change either word, draw over its line or focus the line and press Enter. Both strokes shape the width and twist of the ribbon.
+[Between Us](https://ejaubashi.github.io/WHOLE/between-us/) folds two words and two drawn lines into a glass letter. Each point in a stroke shapes one of 57 curved sheets on its side. The letters set their twist. Type a word and draw over its line, or focus the line and press Enter to vary it.
 
-Drag sideways to turn from one word to the other, or up and down to tilt the knot. With the slider focused, use Shift and the up or down arrow to tilt. Choose **Between us** to reset the view or **Play** to watch the transformation. Browsers without WebGL 2 draw the same knot with particles.
+Tap the sculpture or press Enter with it focused to unfold both words. For a slower reveal, pull the central pearl up or down. Move back toward the centre to rewind the gesture. Release to settle the folds.
+
+Drag the glass sideways to turn from one word to the other, or vertically to tilt it. With the slider focused, use Shift and the up or down arrow to tilt. Choose **Between us** to reset the view or **Play** to watch the transformation. Browsers without WebGL 2 draw the folds with particles.
 
 Choose **Invite** and copy the link to share your first word and stroke. The recipient can add a reply and send a new link back. **Include both words** shares the finished piece immediately. The words and strokes travel in the URL fragment. Anyone with the link can see its contents.
 

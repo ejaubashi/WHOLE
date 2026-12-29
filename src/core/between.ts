@@ -54,13 +54,18 @@ export function readPiece(hash: string): Piece | null {
 }
 
 export const smooth = (t: number) => t * t * (3 - 2 * t);
-export const PLAY_SECONDS = 10.5;
+export const PLAY_SECONDS = 14.5;
+
+// Pause over the shared view long enough for the letter to open and close.
+export function filmOpening(time: number) {
+  return smooth(clamp(Math.min(time - 3.65, 8.06 - time) / 1.14));
+}
 
 export function filmAngle(time: number) {
   if (time < 0.82) return 0;
   if (time < 3.54) return 45 * smooth((time - 0.82) / 2.72);
-  if (time < 4.2) return 45;
-  if (time < 6.92) return 45 + 45 * smooth((time - 4.2) / 2.72);
-  if (time < 8.05) return 90;
-  return 90 - 45 * smooth(clamp((time - 8.05) / 2.45));
+  if (time < 8.2) return 45;
+  if (time < 10.92) return 45 + 45 * smooth((time - 8.2) / 2.72);
+  if (time < 12.05) return 90;
+  return 90 - 45 * smooth(clamp((time - 12.05) / 2.45));
 }

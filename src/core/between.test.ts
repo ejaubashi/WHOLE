@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { draw, filmAngle, fragment, gesture, PLAY_SECONDS, readPiece } from './between';
+import { draw, filmAngle, filmOpening, fragment, gesture, PLAY_SECONDS, readPiece } from './between';
 
 const first = { word: 'STILL', stroke: gesture(0, false) };
 const reply = { word: 'HERE', stroke: gesture(0, true) };
@@ -30,6 +30,10 @@ describe('Between Us', () => {
   });
 
   it('plays through both words and returns to the sculpture', () => {
-    expect([0, 4, 7, PLAY_SECONDS, 12].map(filmAngle)).toEqual([0, 45, 90, 45, 45]);
+    expect([0, 4, 11, PLAY_SECONDS, 22].map(filmAngle)).toEqual([0, 45, 90, 45, 45]);
+    expect([0, 3.54, 5.9, 8.2, PLAY_SECONDS].map(filmOpening)).toEqual([0, 0, 1, 0, 0]);
+    for (let t = 0; t < PLAY_SECONDS; t += .05) {
+      if (filmOpening(t) > 0) expect(filmAngle(t)).toBe(45);
+    }
   });
 });

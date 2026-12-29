@@ -36,10 +36,17 @@ test('Between Us carries both gestures between independent browser sessions', as
   await expect(guest.getByRole('button', { name: 'First stroke' }).locator('polyline')).toHaveAttribute('points', drawn!);
   await expect(recipient).toHaveValue('');
   await expect(guest.getByRole('button', { name: 'Send reply' })).toBeDisabled();
+  const letter = guest.getByRole('button', { name: 'Reveal both words' });
+  await expect(letter).toBeDisabled();
   await recipient.fill('dusk');
   const lineB = guest.getByRole('button', { name: 'Reply stroke' });
   await lineB.press('Enter');
   const answer = await lineB.locator('polyline').getAttribute('points');
+  await letter.tap();
+  await expect(letter).toHaveAttribute('aria-pressed', 'true');
+  await expect(letter.locator('.bu-particles')).toHaveCSS('opacity', '1');
+  await letter.tap();
+  await expect(letter).toHaveAttribute('aria-pressed', 'false');
   await guest.getByRole('button', { name: 'Send reply' }).tap();
   const finished = await guest.getByRole('textbox', { name: 'Share link' }).inputValue();
   expect(finished).toContain(invitation + '.DUSK.');
@@ -64,7 +71,7 @@ test('Between Us carries both gestures between independent browser sessions', as
   expect(await page.pageErrors()).toEqual([]);
 });
 
-test('turn and tilt the knot independently, then reset the view', async ({ page }) => {
+test('turn and tilt the glass independently, then reset the view', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('./between-us/');
   const stage = page.locator('.bu-turn');
@@ -72,7 +79,7 @@ test('turn and tilt the knot independently, then reset the view', async ({ page 
   await expect(silk).toHaveCSS('opacity', '1');
   const initial = await stage.screenshot();
   const box = (await stage.boundingBox())!;
-  const x = box.x + box.width / 2, y = box.y + box.height / 2;
+  const x = box.x + box.width / 2 - box.height * .2, y = box.y + box.height / 2;
   await page.mouse.move(x, y);
   await page.mouse.down();
   await page.mouse.move(x, y + box.height * .18, { steps: 3 });
@@ -80,6 +87,7 @@ test('turn and tilt the knot independently, then reset the view', async ({ page 
   const angle = page.getByRole('slider');
   await expect(angle).toHaveValue('45');
   await expect(angle).toHaveAttribute('aria-valuetext', /tilt/);
+  await expect(stage).toHaveAttribute('aria-pressed', 'false');
   await expect.poll(async () => (await stage.screenshot()).equals(initial)).toBe(false);
   await page.getByRole('button', { name: 'Between us' }).click();
   await expect(angle).toHaveAttribute('aria-valuetext', '45 degrees');
@@ -92,18 +100,52 @@ test('turn and tilt the knot independently, then reset the view', async ({ page 
   expect(await page.pageErrors()).toEqual([]);
 });
 
-test('the particle knot remains interactive without WebGL', async ({ page }) => {
+test('pull the pearl to unfold the letter, reverse and close by keyboard', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('./between-us/');
+  const stage = page.getByRole('button', { name: 'Reveal both words' });
+  const letters = stage.locator('.bu-particles');
+  await expect(letters).toHaveCSS('opacity', '0');
+  const box = (await stage.boundingBox())!;
+  const x = box.x + box.width * .5, y = box.y + box.height * .5;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y - box.height * .22);
+  await expect(stage).toHaveAttribute('aria-pressed', 'true');
+  await page.mouse.move(x, y - box.height * .03);
+  await expect(stage).toHaveAttribute('aria-pressed', 'false');
+  await page.mouse.move(x, y - box.height * .27);
+  await page.mouse.up();
+  await expect(letters).toHaveCSS('opacity', '1');
+  await expect(stage.locator('.bu-silk')).toHaveCSS('opacity', '1');
+  await expect(page.getByRole('slider')).toHaveValue('45');
+  await stage.press('Space');
+  await expect(letters).toHaveCSS('opacity', '0');
+  await page.getByRole('slider').press('Home');
+  await stage.press('Enter');
+  await expect(stage).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('slider')).toHaveValue('45');
+  expect(await page.pageErrors()).toEqual([]);
+});
+
+test('the particle letter remains interactive without WebGL', async ({ page }) => {
   await page.addInitScript(() => {
     const getContext = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...args: unknown[]) {
       return type === 'webgl2' ? null : Reflect.apply(getContext, this, [type, ...args]);
     };
   });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('./between-us/');
   const stage = page.locator('.bu-turn');
   await expect(stage.locator('.bu-silk')).toHaveCSS('opacity', '0');
   const initial = await stage.screenshot();
+  await stage.click();
+  await expect(stage).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(async () => (await stage.screenshot()).equals(initial)).toBe(false);
+  await stage.click();
+  await expect(stage).toHaveAttribute('aria-pressed', 'false');
   await page.getByRole('slider').press('Shift+ArrowUp');
   await expect.poll(async () => (await stage.screenshot()).equals(initial)).toBe(false);
   expect(await page.pageErrors()).toEqual([]);
