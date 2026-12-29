@@ -8,14 +8,14 @@ Each piece has its own material and silhouette. A soft shadow and a narrow spect
 
 | Scene | Route | Interaction |
 | --- | --- | --- |
-| Whole | `/` | Drag the glass into a new shape. |
-| Light | `/light/` | Move the light across a fluted gold ring. |
-| Touch | `/touch/` | Tap to send ripples through three nested waves. |
-| Orbit | `/orbit/` | Drag to tilt the rings. |
-| Bloom | `/bloom/` | Hold to unfold the petals. |
-| Storm | `/storm/` | Tap to summon lightning or drag to turn the wind. |
-| Abyss | `/abyss/` | Drag to guide the current and hold to brighten the jellyfish. |
-| Aurora | `/aurora/` | Drag to paint the sky with stars. |
+| Whole | `/` | Drag to turn the folded ribbons. Hold to align them with the seven ellipses of the WHOLE mark. |
+| Light | `/light/` | Move the light across 108 golden rays. |
+| Touch | `/touch/` | Tap to send a pulse through three layers of rippling glass. |
+| Orbit | `/orbit/` | Drag to tilt three beaded copper rings around an eclipse. |
+| Bloom | `/bloom/` | Hold to open two layers of fluted petals. |
+| Storm | `/storm/` | Tap to scatter two spirals of crystal with lightning or drag to turn the wind. |
+| Abyss | `/abyss/` | Drag to guide the current and hold to light up the jellyfish. |
+| Aurora | `/aurora/` | Drag to paint stars around a pleated veil of light. |
 
 ## Between Us
 
@@ -45,7 +45,9 @@ Use Node 24, then run `npm ci` and `npm run dev`.
 
 The studio uses the main thread. Hardware WebGPU runs the particle simulation in Whole and Touch. WebGL 2 uses an analytic surface with the same studio lighting and typography. Reduced motion starts on a static WebGL frame. Browsers without a usable renderer get the landscape or portrait stills in `public/`.
 
-The renderer builds the backdrop and light projections procedurally. The original scenery is archived in `assets/landscapes/` outside the static export. The ribbon meshes use two poses of each closed curve, with matching normals for moving reflections. Storm fractures a faceted crystal, Abyss shades a luminous bell and Aurora unfolds a loop of glass. The two crossings share a moving waterline. The two typefaces, [Bodoni Moda](public/bodoni-moda-license.txt) and [Manrope](public/manrope-license.txt), are served locally under the SIL Open Font License.
+The renderer builds the backdrop and light projections procedurally. The original scenery is archived in `assets/landscapes/` outside the static export. Each glass mesh shares a single set of triangle indices across its poses. The renderer blends positions and normals together to keep reflections moving with each surface. Whole has a third pose built from the same ellipses as the masthead. The six finer ribbons become inlays between the seven main rings.
+
+Storm scatters 132 individually rotating crystals. Abyss shades two translucent bells and a skirt of rippling arms. Aurora interweaves 19 strands of glass. The two crossings share a moving waterline. The two typefaces, [Bodoni Moda](public/bodoni-moda-license.txt) and [Manrope](public/manrope-license.txt), are served locally under the SIL Open Font License.
 
 To regenerate the stills and scene previews, run `node scripts/stills.mjs` with the development server running. To capture just the final three scenes, run `node scripts/stills.mjs storm abyss aurora`. To update only the thumbnails without lettering, run `node scripts/stills.mjs --previews`. Set `BASE_URL` to target a different server or base path. The script captures each scene directly from the settled WebGL canvas.
 

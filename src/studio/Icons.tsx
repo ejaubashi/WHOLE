@@ -1,8 +1,10 @@
+import { MARK } from '@/core/mark';
+
 export function Mark() {
   return (
     <svg aria-hidden="true" width="42" height="42" viewBox="0 0 44 44" fill="none" stroke="currentColor" strokeWidth="1.55">
-      {Array.from({ length: 7 }, (_, i) => (
-        <ellipse key={i} cx="22" cy="22" rx="8" ry="20.5" transform={`rotate(${i * 13 + 6} 22 22)`} />
+      {MARK.angles.map(angle => (
+        <ellipse key={angle} cx="22" cy="22" rx={MARK.rx} ry={MARK.ry} transform={`rotate(${angle} 22 22)`} />
       ))}
     </svg>
   );

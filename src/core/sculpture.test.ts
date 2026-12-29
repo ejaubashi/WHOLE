@@ -1,15 +1,19 @@
 import { describe, expect, it } from 'vitest';
+import { MARK } from './mark';
 import { sweep, type Form } from './sculpture';
 
 const forms: Form[] = ['fold', 'solar', 'wave', 'orbit', 'bloom', 'silk'];
 
-describe('sculpted ribbons', () => {
-  it.each(forms)('closes both seams of the %s mesh with consistent winding', form => {
-    const rings = 120, sides = 12;
-    const { indices, rest, flexed } = sweep(form, rings, sides);
-    const count = rings * sides;
-    expect(indices).toHaveLength(count * 6);
-    expect(rest).toHaveLength(count * 3);
+describe('gallery forms', () => {
+  it.each(forms)('closes every component of the %s mesh with consistent winding', form => {
+    const { indices, rest, flexed } = sweep(form);
+    const count = rest.length / 3;
+    expect(count).toBeLessThan(65536);
+    expect(new Set(indices).size).toBe(count);
+    // Each capped component has Euler characteristic two. The closed
+    // loops contribute zero, including the ring inside the solar array.
+    const capped = { fold: 0, solar: 108, orbit: 5, wave: 0, bloom: 11, silk: 0 };
+    expect(count - indices.length / 6).toBe(2 * capped[form]);
     expect(flexed).toHaveLength(rest.length);
 
     // Every directed edge has exactly one mate, running the other way.
@@ -32,8 +36,28 @@ describe('sculpted ribbons', () => {
     expect(flexed.some((v, i) => Math.abs(v - rest[i]!) > 0.01)).toBe(true);
   });
 
+  it('aligns the seven principal ribbons with the WHOLE mark when held', () => {
+    const { rest, held } = sweep('fold');
+    if (!held) throw new Error('Missing held pose');
+    expect(held).toHaveLength(rest.length);
+    expect(held.every(v => Math.abs(v) < 1)).toBe(true);
+    const stride = held.length / (MARK.angles.length * 2 - 1);
+    for (const [i, angle] of MARK.angles.entries()) {
+      // Undo the SVG rotation and measure the extents of the bevelled ellipse.
+      const a = angle * Math.PI / 180;
+      let rx = 0, ry = 0;
+      for (let j = 2 * i * stride; j < (2 * i + 1) * stride; j += 3) {
+        const x = held[j]!, y = held[j + 1]!;
+        rx = Math.max(rx, Math.abs(x * Math.cos(a) - y * Math.sin(a)));
+        ry = Math.max(ry, Math.abs(x * Math.sin(a) + y * Math.cos(a)));
+      }
+      expect(rx).toBeCloseTo(MARK.rx * .042 + .029, 3);
+      expect(ry).toBeCloseTo(MARK.ry * .042 + .029, 3);
+    }
+  });
+
   it('opens the two layers of Bloom without closing the central aperture', () => {
-    const { rest, flexed } = sweep('bloom', 180, 24);
+    const { rest, flexed } = sweep('bloom');
     const innerRadius = (points: Float32Array) => {
       let r = Infinity;
       for (let i = 0; i < points.length; i += 3) r = Math.min(r, Math.hypot(points[i]!, points[i + 1]!));

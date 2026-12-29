@@ -65,18 +65,19 @@ export function createAurora(view: View, lettering: THREE.Texture, noise: THREE.
       const spec = max(dot(ray, normalize(vec3(light, 0.65))), 0);
       const phase = n.x.mul(4.3).add(n.y.mul(2.6)).add(g.a.mul(8)).add(t.mul(0.83));
       const tint = cos(phase.add(vec3(0, 2.094, 4.189))).mul(0.5).add(0.5);
-      const spectral = mix(mint, lilac, sin(phase).mul(0.5).add(0.5));
+      const current = sin(world.x.mul(6).add(world.y.mul(3)).sub(t.mul(.91)).add(g.a.mul(4)));
+      const spectral = mix(mint, lilac, current.mul(.5).add(.5));
       const curve = ray.y.add(ray.x.mul(0.22)).add(sin(ray.z.mul(5).add(t.mul(0.73))).mul(0.18));
       const band = glow(curve.sub(0.23).mul(4.6)).add(glow(curve.add(0.52).mul(10)).mul(0.62));
       const streak = glow(curve.sub(0.45).mul(54)).add(glow(curve.add(0.35).mul(36)));
       const bend = n.xy.mul(n.z).mul(-0.065);
       const letters = vec3(inkAt(world.add(bend.mul(0.94))), inkAt(world.add(bend)), inkAt(world.add(bend.mul(1.06))));
       const sea = mix(vec3(0.018, 0.041, 0.115), bg, 0.42);
-      const glass = mix(sea, spectral, band.mul(0.68)).add(tint.mul(0.12))
-        .add(letters.mul(0.3)).add(pearl.mul(streak.mul(0.63).add(pow(spec, 72).mul(2.1))))
-        .add(spectral.mul(pow(rim, 2)).mul(power.add(0.67)));
+      const glass = mix(sea, spectral, band.mul(.46).add(.204).add(g.a.mul(.154))).add(tint.mul(0.12))
+        .add(letters.mul(0.3)).add(pearl.mul(streak.mul(.44).add(pow(spec, 72).mul(2.1))))
+        .add(spectral.mul(pow(rim, 2)).mul(power.mul(.61).add(.57)));
       const facing = smoothstep(aa.negate(), aa, g.a);
-      const woven = mix(glass, pearl, ink.mul(facing.mul(0.65).oneMinus()));
+      const woven = mix(glass, pearl, ink.mul(facing.mul(.73).oneMinus()));
       color.assign(mix(color, woven, coverage));
     });
     const edge = uv().sub(0.5);
@@ -109,8 +110,8 @@ export function createAurora(view: View, lettering: THREE.Texture, noise: THREE.
     camera.updateProjectionMatrix();
     ribbon.morphTargetInfluences![0] = 0.5 + 0.5 * Math.sin(seconds * 0.73);
     ribbon.rotation.set(
-      Math.sin(seconds * 0.52) * 0.39 - y * 0.65 - lift.value * 1.7,
-      Math.sin(seconds * 0.38) * 0.46 + x * 1.14, 0.63 + 0.24 * Math.sin(seconds * 0.36) + lift.value * 2.4,
+      Math.sin(seconds * 0.52) * 0.31 - y * 0.65 - lift.value * 1.7,
+      Math.sin(seconds * 0.38) * 0.32 + x * 1.14, .045 + 0.19 * Math.sin(seconds * 0.36) + lift.value * 2.4,
     );
     ribbon.position.set(x * 0.185, y * 0.11 + Math.sin(seconds * 0.94) * 0.024, 0);
     ribbon.scale.setScalar(Math.max(0.001, size) * Math.min(1, 0.81 + 0.19 * width / height));

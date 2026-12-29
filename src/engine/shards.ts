@@ -3,42 +3,38 @@ import { attribute, min, normalView, smoothstep, vec4 } from 'three/tsl';
 import { CENTRE_Y } from '@/core/film';
 import type { framing, StudioMotion } from '@/core/studio';
 
-// Cut one closed shell into tetrahedra with inward-pointing tips.
-// Each piece has a fixed pivot and angular velocity. Write the faces back
-// to one mesh so all fragments share a single depth pass.
-function cutShell() {
-  const shell = new THREE.IcosahedronGeometry(0.52, 2);
-  const position = shell.getAttribute('position');
-  function corner(index: number) {
-    const v = new THREE.Vector3().fromBufferAttribute(position, index);
-    const { x, y, z } = v;
-    const jitter = new THREE.Vector3(Math.sin(82 * y + x), Math.sin(72 * z - y), Math.cos(92 * x + z));
-    // Project the shared corners onto a softened, elongated crystal.
-    v.addScaledVector(jitter, 0.022);
-    const norm = (v.x ** 6 + v.y ** 6 + v.z ** 6) ** (1 / 6);
-    v.multiplyScalar(0.44 / norm);
-    v.y *= 1.29;
-    return v;
-  }
-
-  const pieces = Array.from({ length: position.count / 3 }, (_, i) => {
-    const a = corner(3 * i);
-    const b = corner(3 * i + 1);
-    const c = corner(3 * i + 2);
-    const centre = a.clone().add(b).add(c).divideScalar(3);
-    const tip = centre.clone().setLength(centre.length() - 0.055 - (Math.sin(i * 16.23) + 1) * 0.045);
-    const vertices = [a, b, c, a, tip, b, b, tip, c, c, tip, a].map(v => v.clone().sub(centre));
+// Grow two interlocking spirals of faceted quartz. All eight faces of a
+// crystal share a pivot, so a lightning strike can spin each one freely.
+function crystals() {
+  const count = 132;
+  return Array.from({ length: count }, (_, i) => {
+    const f = (i >> 1) / (count / 2 - 1);
+    const y = 2 * f - 1;
+    const a = 11.8 * f + i % 2 * Math.PI;
+    const radial = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
+    const tangent = new THREE.Vector3(-Math.sin(a), 0, Math.cos(a));
     const axis = new THREE.Vector3(Math.sin(4 * i), Math.cos(3 * i), Math.sin(i + 1)).normalize();
-    return { centre, vertices, axis, speed: 0.28 + 0.9 * Math.sin(i * 162.63) ** 4 };
+    const length = (.125 + .101 * Math.sin(17.2 * i) ** 2) * (1 - .24 * y * y);
+    const height = new THREE.Vector3(0, 1, 0);
+    const radius = .19 + .296 * Math.sin(Math.PI * f) + .014 * Math.cos(i * 16);
+    const centre = radial.clone().multiplyScalar(radius).addScaledVector(height, .694 * y);
+    const tip = radial.clone().multiplyScalar(.058).addScaledVector(tangent, length).addScaledVector(height, length * .64);
+    const root = radial.clone().multiplyScalar(-.09).addScaledVector(tangent, -.9 * length).addScaledVector(height, -length * .5);
+    const x = radial.clone().multiplyScalar(.052);
+    const z = height.clone().multiplyScalar(.083).addScaledVector(tangent, -.037);
+    const belt = [x, z, x.clone().negate(), z.clone().negate()];
+    const vertices = belt.flatMap((p, j) => {
+      const q = belt[(j + 1) % 4]!;
+      return [tip, p, q, root, q, p];
+    });
+    return { centre, vertices, axis, speed: .32 + .85 * Math.sin(i * 162.63) ** 4 };
   });
-  shell.dispose();
-  return pieces;
 }
 
 export function createShards() {
-  const pieces = cutShell();
+  const pieces = crystals();
   const geometry = new THREE.BufferGeometry();
-  const positions = new THREE.BufferAttribute(new Float32Array(pieces.length * 12 * 3), 3);
+  const positions = new THREE.BufferAttribute(new Float32Array(pieces.length * 24 * 3), 3);
   positions.setUsage(THREE.DynamicDrawUsage);
   geometry.setAttribute('position', positions);
   const edges = new Float32Array(positions.count * 3);
@@ -68,14 +64,20 @@ export function createShards() {
     shell.position.set(x, y, 0);
     shell.scale.setScalar(size * 0.93);
     const { flight, spin, fall } = motion.strike;
-    const turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(motion.seconds * 0.13, motion.seconds * 0.24, 0.24));
+    const turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.sin(motion.seconds * .25) * .28, motion.seconds * .53, -.52 + motion.wind * .29));
+    const scatter = flight ** 1.65;
     let index = 0;
     for (const piece of pieces) {
-      centre.copy(piece.centre).applyQuaternion(turn).multiplyScalar(1 + piece.speed * flight * 2);
-      centre.y += flight * 0.2 - fall;
-      rotation.setFromAxisAngle(piece.axis, spin * (piece.speed * 4 + 0.6)).multiply(turn);
+      centre.copy(piece.centre);
+      const burst = 1 + piece.speed * scatter * 2;
+      centre.x *= burst;
+      centre.z *= burst;
+      centre.y *= 1 + piece.speed * scatter * .42;
+      centre.applyQuaternion(turn);
+      centre.y += flight * .09 - fall;
+      rotation.setFromAxisAngle(piece.axis, spin * flight * (piece.speed * 4 + 0.6)).multiply(turn);
       for (const vertex of piece.vertices) {
-        point.copy(vertex).applyQuaternion(rotation).multiplyScalar(0.992 - flight * 0.61).add(centre);
+        point.copy(vertex).applyQuaternion(rotation).multiplyScalar(1 - scatter * .54).add(centre);
         positions.setXYZ(index++, point.x, point.y, point.z);
       }
     }

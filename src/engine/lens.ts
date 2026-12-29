@@ -35,6 +35,7 @@ export function createLens(view: View, fluid: Fluid | null, fluidRadius: number,
   const shift = uniform(new THREE.Vector2());
   const warm = uniform(0);
   const touchMode = uniform(0);
+  const alignment = uniform(0);
   const fill = uniform(1);
   const squash = uniform(0);
   const beads = uniform(1);
@@ -45,9 +46,9 @@ export function createLens(view: View, fluid: Fluid | null, fluidRadius: number,
     const p = studio.plane(uv()).toVar();
     const local = p.sub(shift);
     // A satellite of live liquid in Whole becomes the core of Touch.
-    const size = vec2(squash.add(1), squash.oneMinus()).mul(touchMode.mul(0.27).add(0.173)).mul(fill);
-    const orbit = vec2(cos(t.mul(0.48)).mul(0.065).add(0.745), sin(t.mul(0.7)).mul(0.056).add(0.52));
-    const offset = orbit.mul(touchMode.oneMinus()).mul(beads);
+    const size = vec2(squash.add(1), squash.oneMinus()).mul(touchMode.mul(.321).add(.144)).mul(fill);
+    const orbit = vec2(cos(t.mul(0.48)).mul(0.065).add(.856), sin(t.mul(0.7)).mul(0.056).add(.57));
+    const offset = orbit.mul(touchMode.oneMinus()).mul(beads).add(vec2(.012, .49).mul(touchMode).mul(fill));
     const brush = p.sub(view.pointerOrigin.xy);
     const pressure = exp(dot(brush, brush).mul(-11)).mul(view.pointerStrength);
     const v = local.sub(offset).div(size).add(brush.mul(pressure).mul(1.6)).toVar();
@@ -56,9 +57,9 @@ export function createLens(view: View, fluid: Fluid | null, fluidRadius: number,
     const a = t.mul(0.48).sub(touchMode.mul(1.7));
     const ax = y.mul(7.5).add(a);
     const ay = x.mul(7.9).sub(a);
-    const q = vec2(x.add(sin(ax).mul(0.03)), y.add(sin(ay).mul(0.036))).toVar();
-    const dx = vec3(1, cos(ay).mul(7.9 * 0.036), brush.x.mul(pressure).mul(-3));
-    const dy = vec3(cos(ax).mul(7.5 * 0.03), 1, brush.y.mul(pressure).mul(-3));
+    const q = vec2(x.add(sin(ax).mul(0.017)), y.add(sin(ay).mul(.018))).toVar();
+    const dx = vec3(1, cos(ay).mul(7.9 * .018), brush.x.mul(pressure).mul(-3));
+    const dy = vec3(cos(ax).mul(7.5 * .017), 1, brush.y.mul(pressure).mul(-3));
     const result = vec4(0, 0, 1, -0.002).toVar();
     const trace = (normal: V3, depthSquared: F) => {
       const n = normalize(vec3(dot(normal, dx), dot(normal, dy), normal.z.max(0.001)));
@@ -108,9 +109,9 @@ export function createLens(view: View, fluid: Fluid | null, fluidRadius: number,
         result.assign(vec4(normalize(vec3(delta, sqrt(max(d, 0.000001)))), d));
       });
     };
-    If(beads.greaterThan(0.01), () => {
-      drop(-0.774, -0.45, 0.055, 2.2);
-      drop(-0.877, -0.53, 0.017, 2.9);
+    If(beads.greaterThan(0.01).and(studio.prism.greaterThan(0)), () => {
+      drop(-.844, -.475, .048, 2.2);
+      drop(-.936, -.52, .015, 2.9);
     });
     // Clear empty normals so filtered length also carries edge coverage
     // when the mesh pass and the analytic pass share the same target.
@@ -149,44 +150,65 @@ export function createLens(view: View, fluid: Fluid | null, fluidRadius: number,
       const bend = n.xy.mul(facing.mul(-0.115));
       const mask = vec3(inkAt(p.add(bend.mul(0.91))), inkAt(p.add(bend)), inkAt(p.add(bend.mul(1.09))));
       const clear = mix(bg, ink, mask);
+      // Probe the surface toward the light. Nearby folds cast tight shadows
+      // while more distant ridges give the glass a soft penumbra.
+      const towards = vec2(light.x, light.y.negate()).div(studio.span);
+      const shadeAt = (distance: number) => {
+        const sample = texture(surface, projection.source.add(towards.mul(distance)));
+        return smoothstep(distance * .6, distance * 3 + .024, sample.a.sub(depth));
+      };
+      const shade = shadeAt(.009).mul(.44).add(shadeAt(.026).mul(.34)).add(shadeAt(.063).mul(.22)).mul(mesh);
+      const z = depth.sub(2).mul(mesh);
+      const facingLight = dot(n, sun);
+      const slope = facingLight.mul(.38).add(z.mul(.59)).add(.49).sub(shade.mul(.36));
+      const pool = smoothstep(-.095, .9, slope);
+      const pearl = mix(vec3(.188, .885, .98), vec3(.94, .623, .947), smoothstep(-.46, .74, side.add(z)));
+      const cold = mix(vec3(.042, .036, .664), vec3(.004, .439, .792), touchMode);
+      const metal = mix(cold, vec3(1, .334, .035), max(warm, studio.night));
+      const body = mix(metal, vec3(.946, .052, .26), studio.pink);
+      const core = mix(vec3(.011, .018, .075), body, pool.mul(.82).add(.032));
+      const milk = mix(mix(pearl, vec3(.45, .99, .826), touchMode), vec3(.992, .566, .862), studio.pink);
+      const high = mix(milk, vec3(1, .952, .731), max(warm, studio.night));
+      const diffuse = mix(core, high, smoothstep(.44, 1.08, slope).mul(.96));
       const phase = n.x.mul(2.4).sub(n.y.mul(2.7)).add(facing.mul(3)).add(1.7).add(light.x);
-      const tint = spectrum(phase.add(rim.mul(8)).add(along.mul(2)));
-      const cold = mix(vec3(0.067, 0.202, 0.985), vec3(0.05, 0.72, 0.71), touchMode);
-      const metal = mix(cold, vec3(1, 0.55, 0.13), max(warm, studio.night));
-      const body = mix(metal, vec3(0.98, 0.28, 0.52), studio.pink);
+      const tint = spectrum(phase.add(rim.mul(5)).add(along.mul(2)));
+      const sweep = r.z.add(side.mul(.36)).add(sin(along.mul(4.3)).mul(.14));
+      const arc = sweep.add(sin(p.x.mul(5).sub(p.y.mul(3)).add(t.mul(.33))).mul(.18));
+      const transmission = smoothstep(.22, 1, facing).mul(.15).mul(shade.oneMinus());
+      const glass = mix(diffuse, clear.mul(mix(body, vec3(1), .84)), transmission).toVar();
+      glass.addAssign(tint.mul(bell(arc.add(.18).mul(2.3))).mul(.104));
+      const stripe = bell(sweep.add(.39).mul(7)).add(bell(sweep.add(.66).mul(20)));
+      glass.mulAssign(stripe.mul(.53).oneMinus());
+      const window = bell(along.sub(.44).sub(r.z.mul(.22)).mul(6.5)).mul(smoothstep(-.3, .65, side));
+      const gleam = bell(arc.sub(.13).mul(6)).mul(smoothstep(-.45, .71, along));
+      const flare = bell(arc.add(.52).mul(12)).mul(smoothstep(-.06,.81, side));
+      glass.addAssign(vec3(1,.57,.26).mul(flare).mul(.8));
+      glass.addAssign(high.mul(window.mul(.29).add(gleam.mul(.57))));
+      glass.mulAssign(shade.mul(.6).oneMinus());
+      const line = bell(sweep.add(.59).mul(31)).add(bell(sweep.sub(.42).mul(43)));
+      const sparkle = pow(max(dot(r, sun), 0), 123);
+      glass.addAssign(line.mul(.23).add(sparkle.mul(1.65)).mul(shade.mul(.8).oneMinus()));
+      glass.assign(mix(glass, high, pow(rim, 2.8).mul(.67)));
+      glass.assign(mix(glass, vec3(.018,.012,.056), pow(rim, 9.5)));
 
-      // Two flags and a strip of light reflected across the rolled section.
-      const sweep = r.z.add(side.mul(0.31)).add(sin(along.mul(4.3)).mul(0.16));
-      const arc = sweep.add(sin(p.x.mul(5).sub(p.y.mul(3)).add(t.mul(0.33))).mul(0.23));
-      const accent = mix(body, tint, 0.16);
-      const shade = smoothstep(-0.82, 0.65, along.add(side.mul(0.46)));
-      const steel = mix(vec3(0.044, 0.064, 0.12), vec3(0.98, 0.99, 1), shade);
-      const mirror = mix(steel, accent, bell(arc.add(0.13).mul(1.95)).mul(0.92))
-        .add(accent.mul(0.12)).toVar();
-      const flags = bell(sweep.add(0.47).mul(11)).add(bell(sweep.add(0.77).mul(37)));
-      mirror.mulAssign(flags.mul(0.94).oneMinus());
-      const transmission = smoothstep(0.45, 0.98, facing).mul(0.68).add(0.06);
-      const glass = mix(mirror, clear.mul(mix(body, vec3(1), 0.82)), transmission).toVar();
-      const flame = bell(arc.add(0.34).mul(12)).mul(smoothstep(-0.05, 0.76, side));
-      glass.addAssign(vec3(1, 0.55, 0.22).mul(flame).mul(0.93));
-      glass.addAssign(tint.mul(bell(arc.add(0.59).mul(8))).mul(0.46));
-      const box = smoothstep(0.74, 0.85, along).mul(smoothstep(-0.29, -0.21, sweep));
-      const line = bell(sweep.add(0.59).mul(54)).add(bell(sweep.add(0.94).mul(82)));
-      const sparkle = pow(max(dot(r, sun), 0), 285);
-      const window = bell(along.sub(0.65).sub(r.z.mul(0.22)).mul(40)).mul(smoothstep(0.2, 0.52, side));
-      glass.addAssign(box.mul(0.45).add(line.mul(0.78)).add(sparkle.mul(2.8)).add(window.mul(0.8)));
-      glass.assign(mix(glass, vec3(0.037, 0.052, 0.105), pow(rim, 7)));
+      // A sliver of light crosses the ridges as the mark forms, and
+      // travels back the other way on release.
+      If(alignment.greaterThan(0).and(alignment.lessThan(1)), () => {
+        const path = p.x.add(p.y.mul(.37)).add(z.mul(.29)).sub(alignment.sub(.5).mul(2.6));
+        const gleam = bell(path.mul(9)).add(bell(path.mul(34)).mul(1.6));
+        glass.addAssign(high.mul(gleam).mul(.18).mul(rim.add(.4)).mul(shade.oneMinus()).mul(mesh));
+      });
 
       If(weather.active.greaterThan(0), () => {
         const bevel = smoothstep(0.004, 0.016, g.a).oneMinus();
         const glint = bell(along.sub(0.45).mul(13)).mul(0.16).add(pow(max(dot(r, sun), 0), 44));
         const sparkle = bevel.mul(0.43).add(pow(rim, 6)).add(glint).mul(weather.energy.add(0.94));
-        glass.assign(mix(glass, clear, 0.63).add(mix(vec3(0.67, 0.82, 1), tint, 0.35).mul(sparkle)));
+        glass.assign(mix(glass, clear, .46).add(mix(vec3(.528, .82, 1), tint, .18).mul(sparkle)));
       });
       // The title runs through the sculpture. Rear folds disappear under
       // solid ink while nearer folds refract each colour independently.
-      const behind = smoothstep(1.975, 2.025, depth).oneMinus().mul(mesh);
-      const legibility = mix(behind, float(1), studio.pink.mul(0.59).add(weather.active.mul(0.25)));
+      const behind = smoothstep(2.02, 2.133, depth).oneMinus().mul(mesh);
+      const legibility = mix(behind, float(1), float(.45).add(studio.pink.mul(.08)));
       glass.assign(mix(glass, ink, letters.mul(legibility)));
       If(studio.night.greaterThan(0), () => {
         // A rear arc passes behind the sphere. Recover the planet normal
@@ -222,6 +244,7 @@ export function createLens(view: View, fluid: Fluid | null, fluidRadius: number,
     sculpture.update(motion, frame, x, y, pour.size, pour.squash);
     warm.value = motion.warm;
     touchMode.value = motion.touchMode;
+    alignment.value = motion.study.word === 'Whole' ? shot?.pulse ?? motion.opening : 0;
     fill.value = pour.size;
     squash.value = pour.squash;
     stream.value.set(pour.head, pour.tail, pour.stream);

@@ -109,14 +109,14 @@ export function createStudioLight(view: View, lightning: THREE.Texture) {
     // tapering the highlights where each branch falls out of focus.
     const floor = plane(source);
     const x = floor.x.sub(shift.x.mul(0.83));
-    const y = floor.y.add(0.876).sub(shift.y.mul(0.15));
+    const y = floor.y.add(0.934).sub(shift.y.mul(0.15));
     const stretch = x.add(solar.x.mul(0.21));
     const contact = glow(x.mul(2.4)).mul(glow(y.mul(16)));
     const ambient = glow(stretch.mul(1.34)).mul(glow(y.mul(5.8)));
     const shadow = contact.mul(0.16).add(ambient.mul(0.18));
     stage.mulAssign(shadow.mul(fill).oneMinus());
     const u = x.add(solar.x.mul(0.63)).add(gaze.x.mul(0.11));
-    const v = y.mul(8.8).add(u.mul(solar.y).mul(0.25));
+    const v = y.mul(10).add(u.mul(solar.y).mul(0.25));
     const phase = t.mul(0.48).add(solar.x.mul(2.2)).add(gaze.x).add(dye.g.mul(8));
     const wave = v.add(sin(u.mul(4.1).add(phase)).mul(0.38)).add(sin(u.mul(7.2).sub(phase)).mul(0.2));
     const curve = length(vec2(u.mul(1.21), wave.mul(0.91))).sub(0.82);
@@ -190,5 +190,5 @@ export function createStudioLight(view: View, lightning: THREE.Texture) {
       else v.value.set(w.x, w.y, seconds - w.start);
     });
   }
-  return { plane, project, background, finish, update, night, pink, solar, weather, noise, dispose: () => noise.dispose() };
+  return { span, plane, project, background, finish, update, night, pink, prism, solar, weather, noise, dispose: () => noise.dispose() };
 }

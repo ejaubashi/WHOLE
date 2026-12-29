@@ -5,16 +5,19 @@ import { sweep, type Form } from '@/core/sculpture';
 import type { framing, StudioMotion } from '@/core/studio';
 
 export function ribbonGeometry(form: Form) {
-  const rings = form === 'solar' ? 480 : form === 'bloom' ? 360 : 256;
-  const sides = form === 'fold' ? 64 : 36;
-  const { indices, rest, flexed } = sweep(form, rings, sides);
+  const { indices, rest, flexed, held } = sweep(form);
   const geometry = new THREE.BufferGeometry();
   geometry.setIndex(new THREE.BufferAttribute(indices, 1));
-  geometry.setAttribute('position', new THREE.BufferAttribute(flexed, 3));
-  geometry.computeVertexNormals();
-  geometry.morphAttributes.position = [geometry.getAttribute('position')];
-  geometry.morphAttributes.normal = [geometry.getAttribute('normal')];
-  geometry.deleteAttribute('normal');
+  geometry.morphAttributes.position = [];
+  geometry.morphAttributes.normal = [];
+  for (const pose of held ? [flexed, held] : [flexed]) {
+    const position = new THREE.BufferAttribute(pose, 3);
+    geometry.setAttribute('position', position);
+    geometry.computeVertexNormals();
+    geometry.morphAttributes.position.push(position);
+    geometry.morphAttributes.normal.push(geometry.getAttribute('normal'));
+    geometry.deleteAttribute('normal');
+  }
   geometry.setAttribute('position', new THREE.BufferAttribute(rest, 3));
   geometry.computeVertexNormals();
   return geometry;
@@ -63,8 +66,11 @@ export function createSculpture() {
     camera.bottom = camera.top - frame.spanY;
     camera.updateProjectionMatrix();
 
-    const lean = shot ? shot.pan * 3 : motion.lookX * 0.18 + motion.shiftX * 1.45;
-    const pitch = shot ? shot.tilt * 0.28 : motion.lookY * 0.16 - motion.shiftY * 1.9;
+    // Let the idle parallax settle as the rings align, even if the pointer
+    // is off centre. An intentional drag still turns the aligned rings.
+    const parallax = study.word === 'Whole' ? 1 - motion.opening : 1;
+    const lean = shot ? shot.pan * 3 : motion.lookX * 0.18 * parallax + motion.shiftX * 1.45;
+    const pitch = shot ? shot.tilt * 0.28 : motion.lookY * 0.16 * parallax - motion.shiftY * 1.9;
     const pulse = shot?.pulse ?? motion.opening;
     const flex = 0.5 + Math.sin(t * 0.68 - 1.15) * 0.5;
     const tilt = shot?.tilt ?? motion.tilt;
@@ -73,40 +79,52 @@ export function createSculpture() {
     root.scale.set(scale * (1 + squash), scale * (1 - squash), scale);
     root.rotation.set(pitch, lean, 0);
     switch (study.word) {
-      case 'Whole':
+      case 'Whole': {
         selectForm('fold', 1);
-        root.rotation.set(0.38 + pitch + Math.sin(t * 0.32) * 0.32, lean + 0.31 * Math.cos(t * 0.42), t * 0.13 - 1.22);
-        meshes[0]!.morphTargetInfluences![0] = flex * 0.66 + pulse * 0.34;
+        const idle = 1 - pulse;
+        root.rotation.set(
+          pitch + (.17 + Math.sin(t * .32) * .18) * idle,
+          lean + .26 * Math.cos(t * .42) * idle,
+          .82 * Math.sin(t * .25 - .97) * idle,
+        );
+        const morph = meshes[0]!.morphTargetInfluences!;
+        morph[0] = flex * .66 * idle;
+        morph[1] = pulse;
         break;
+      }
       case 'Light':
         selectForm('solar', 1);
-        root.rotation.set(0.46 + pitch, 0.32 + lean + motion.sunOffset * 0.52, t * 0.11);
+        root.rotation.set(0.362 + pitch, 0.23 + lean + motion.sunOffset * 0.52, t * 0.11);
         meshes[0]!.morphTargetInfluences![0] = flex;
         break;
       case 'Touch':
         selectForm('wave', 3);
-        root.rotation.set(0.92 + pitch, lean + 0.12, -0.5);
+        root.rotation.set(1.14 + pitch, lean + .035, .12);
         meshes.forEach((mesh, i) => {
-          mesh.rotation.set(0.13 * Math.sin(t + i), 0.13 * i, t * 0.37 + i * 0.75);
-          mesh.scale.setScalar(0.76 + 0.27 * i + pulse * 0.12);
-          mesh.morphTargetInfluences![0] = flex;
+          const age = (shot ? shot.local % 2 - 1 : t - motion.waves[0]!.start) - i * .12;
+          const ring = age >= 0 ? Math.sin(age * 8) * Math.exp(-age * 2.6) : 0;
+          mesh.rotation.set(.03 * Math.sin(t + i), .035 * i, t * .234 + i * .23);
+          mesh.position.z = .301 + (1 - i) * .096 + ring * .185;
+          mesh.scale.setScalar(.62 + .346 * i + pulse * .043 + ring * .088);
+          mesh.morphTargetInfluences![0] = .5 + .5 * Math.sin(t * 1.24 - i * .87);
         });
         break;
       case 'Orbit':
         selectForm('orbit', 3);
-        root.rotation.z = tilt;
+        root.rotation.z = tilt - .17;
         meshes.forEach((mesh, i) => {
-          mesh.rotation.set(0.63 + i * 0.43, 0.42 * Math.cos(t * 0.56 + i * 1.7), 0.75 * i + t * 0.14);
-          mesh.scale.setScalar(0.82 + 0.18 * i);
+          mesh.rotation.set(.68 + i * .19, .74 * Math.cos(t * .41 + i * 2.1), 2.4 * i + t * (.21 + i * .042));
+          mesh.scale.setScalar(0.88 + .175 * i);
           mesh.morphTargetInfluences![0] = flex;
         });
         break;
       case 'Bloom':
         selectForm('bloom', 2);
+        root.rotation.set(.19 + pitch, lean - .24, 0);
         meshes.forEach((mesh, i) => {
           mesh.rotation.z = t * (i ? -0.11 : 0.12) + i * 0.4;
-          mesh.scale.setScalar(i ? 0.64 : 1.08);
-          mesh.position.z = i * 0.19;
+          mesh.scale.setScalar(i ? .646 : 1.043);
+          mesh.position.z = i * 0.21;
           mesh.morphTargetInfluences![0] = shot?.bloom ?? pulse;
         });
         break;

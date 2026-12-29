@@ -153,7 +153,7 @@ export function Studio({ children }: { children: ReactNode }) {
               </button>
             </div>
             <h2 id="about-title">Whole</h2>
-            <p>A ribbon of liquid glass takes eight forms. Turn the light, open the folds and follow it from daylight into the dark.</p>
+            <p>Liquid glass takes eight forms. Drag the first sculpture to turn it. Hold still and the seven rings of the WHOLE mark appear.</p>
             {status === 'poster' ? <p>This browser is showing stills from all {STUDIES.length} scenes.</p> : (
               <ul>
                 <li><Icon name="drag" /><span>{study.gesture}. You can also focus the sculpture and hold an arrow key.</span></li>

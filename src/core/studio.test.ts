@@ -11,6 +11,22 @@ describe('studio', () => {
     expect(neighbour(studyAt('/'), -1)).toBe(STUDIES.at(-1));
   });
 
+  it('aligns the opening sculpture on a stationary hold and eases back on release', () => {
+    const motion = new StudioMotion(initial);
+    motion.advance(POUR_SECONDS);
+    motion.touch(.3, -.1, true);
+    motion.advance(.25);
+    expect(motion.opening).toBeGreaterThan(0);
+    expect(motion.opening).toBeLessThan(.5);
+    motion.advance(2.5);
+    expect(motion.opening).toBeGreaterThan(.99);
+    expect(motion.shiftX).toBe(0);
+    expect(motion.shiftY).toBe(0);
+    motion.touch(0, 0, false);
+    motion.advance(2.75);
+    expect(motion.opening).toBeLessThan(.01);
+  });
+
   it.each([[390, 844], [1920, 1080], [844, 390]])('frames the pour at %i × %i', (width, height) => {
     const { spanX, spanY, wordWidth } = framing(width, height);
     expect(wordWidth).toBeLessThan(spanX);
