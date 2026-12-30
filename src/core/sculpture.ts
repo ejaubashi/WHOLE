@@ -72,6 +72,8 @@ function signature(i: number, u: number, v: number): Vector {
   return [x * cos(a) - y * sin(a), x * sin(a) + y * cos(a), z];
 }
 
+export const FOLD_RINGS = 208, FOLD_SIDES = 16;
+
 function shell() {
   // A fan of gradually widening ribbons winds twice around a three-lobed
   // curve. The outer edges separate in one direction and stack in the other.
@@ -79,7 +81,7 @@ function shell() {
   return Array.from({ length: count }, (_, i) => {
     const q = 2 * i / (count - 1) - 1;
     const spread = q + .19 * (q * q - 1);
-    return loop(208, 16, (u, v, flex) => {
+    return loop(FOLD_RINGS, FOLD_SIDES, (u, v, flex) => {
       const twist = 2 * u + .46 * sin(3 * u + .7) + .98 * flex + .09;
       const y = spread * (.328 + .043 * sin(3 * u)) + .023 * cos(v) * (1 + .38 * q);
       const z = .086 * sin(v) + .102 * (1 - q * q);

@@ -92,6 +92,9 @@ export function Studio({ children }: { children: ReactNode }) {
       <header className="mast" hidden={!!film}>
         <Link href="/" className="brand" aria-label="Whole home"><Mark />WHOLE</Link>
         <div className="utilities">
+          <a href={`${base}/the-ninth/`} className="ninth-link">
+            The Ninth <Icon name="diagonal" size={15} />
+          </a>
           <Link href="/between-us/" className="between-link" aria-label="Between Us" title="Between Us">
             <Icon name="pair" size={22} /><span>Between Us</span>
           </Link>

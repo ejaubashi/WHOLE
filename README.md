@@ -17,6 +17,12 @@ Each piece has its own material and silhouette. A soft shadow and a narrow spect
 | Abyss | `/abyss/` | Drag to guide the current and hold to light up the jellyfish. |
 | Aurora | `/aurora/` | Drag to paint stars around a pleated veil of light. |
 
+## The Ninth
+
+[The Ninth](https://ejaubashi.github.io/WHOLE/the-ninth/) casts the opening of the first sculpture in glass. Choose **Make yours** and move inside the rings for four seconds, or press Enter and steer with the arrow keys. Pause for a moment to leave a straight stretch of glass.
+
+**In time** plays the 96 openings in order. **Across** slices the cast from front to back. **On paper** interlaces four frames of each film. Print at actual size on A4 paper and clear film. The printed mask is experimental and needs precise alignment.
+
 ## Between Us
 
 [Between Us](https://ejaubashi.github.io/WHOLE/between-us/) folds two words and two drawn lines into a glass letter. Each point in a stroke shapes one of 57 curved sheets on its side. The letters set their twist. Type a word and draw over its line, or focus the line and press Enter to vary it.

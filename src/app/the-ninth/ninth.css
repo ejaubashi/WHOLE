@@ -1,0 +1,779 @@
+@page {
+  size: A4 portrait;
+  margin: 0;
+}
+#ninth {
+  --ink: #13151d;
+  --blue: #3141c7;
+  --line: #11132b30;
+  --muted: #505463;
+  --accent: #ee5422;
+  --serif: 'Bodoni Moda', 'Bodoni 72', Georgia, serif;
+  --pad: clamp(24px, 4.7vw, 100px);
+}
+#ninth * {
+  box-sizing: border-box;
+}
+#ninth {
+  margin: 0;
+  font:
+    500 16px/1.45 'Manrope Variable',
+    Arial,
+    sans-serif;
+  letter-spacing: -0.025em;
+  color: var(--ink);
+  background: #f4f4f2;
+}
+#ninth button,
+#ninth input,
+#ninth a {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+#ninth button,
+#ninth a {
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  background: transparent;
+  border: none;
+  padding: 0;
+  text-decoration: none;
+  gap: 8px;
+  font-weight: 650;
+}
+#ninth button:hover,
+#ninth a:hover {
+  color: var(--blue);
+}
+#ninth [hidden] {
+  display: none !important;
+}
+#ninth :focus-visible {
+  outline: 2px solid #4858d9;
+  outline-offset: 4px;
+}
+#ninth svg {
+  display: block;
+  flex-shrink: 0;
+}
+#ninth #stage {
+  min-height: max(590px, 100dvh);
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
+  padding: 0 var(--pad);
+  background:
+    radial-gradient(ellipse at 75% 42%, #edf2ff00 0%, #fbfaf800 27%, #fbfaf8cc 72%),
+    linear-gradient(123deg, #f6f7fa 18%, #fcfcfc 44%, #e0e5f1 82%, #f1f0f3);
+}
+#ninth .mast,
+#ninth .toolbar,
+#ninth .toplinks,
+#ninth .transport,
+#ninth nav,
+#ninth .overline,
+#ninth .detail,
+#ninth .paperlabel,
+#ninth #recbuttons {
+  display: flex;
+  align-items: center;
+}
+#ninth .mast,
+#ninth .toolbar,
+#ninth .paperlabel {
+  justify-content: space-between;
+}
+#ninth .mast {
+  padding-top: clamp(22px, 4.5vh, 58px);
+  z-index: 2;
+}
+#ninth .brand {
+  font-size: clamp(21px, 1.66vw, 28px);
+  font-weight: 810;
+  letter-spacing: -0.066em;
+  gap: 10px;
+}
+#ninth .brand svg {
+  width: clamp(34px, 3vw, 54px);
+  height: auto;
+}
+#ninth .toplinks {
+  font-size: 15px;
+  gap: clamp(20px, 2.4vw, 48px);
+}
+#ninth #info span {
+  font-size: 18px;
+}
+#ninth .pill {
+  background: var(--ink);
+  color: #fff;
+  border-radius: 200px;
+  padding: 0 23px;
+  font-size: 15px;
+  min-height: 48px;
+  letter-spacing: -0.025em;
+}
+#ninth .pill:hover {
+  color: white;
+  background: #2c35a1;
+}
+#ninth .hero {
+  position: relative;
+  flex: 1;
+  display: grid;
+  align-content: center;
+  align-items: start;
+  grid-template-columns: 37% 63%;
+  padding: 5.7vh 0;
+}
+#ninth .intro,
+#ninth .detail {
+  position: relative;
+  z-index: 1;
+  grid-column: 1;
+  pointer-events: none;
+  justify-self: start;
+}
+#ninth .intro {
+  min-width: 100%;
+}
+#ninth .detail button {
+  pointer-events: auto;
+}
+#ninth .overline {
+  gap: 12px;
+  font-size: 11px;
+  font-weight: 710;
+  letter-spacing: 0.155em;
+  text-transform: uppercase;
+}
+#ninth .overline i {
+  height: 1px;
+  width: 36px;
+  background: #a5a6ae;
+}
+#ninth .dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+#ninth h1,
+#ninth h2 {
+  font: 500 clamp(65px, 7vw, 147px) / 1.07 var(--serif);
+  letter-spacing: -0.082em;
+  margin: 19px 0 26px -0.052em;
+  white-space: nowrap;
+}
+#ninth h2 {
+  font-size: 60px;
+  margin-bottom: 16px;
+}
+#ninth #desc {
+  max-width: min(26vw, 420px);
+  min-height: 4.05em;
+  font-size: clamp(17px, 1.45vw, 27px);
+  line-height: 1.4;
+  font-weight: 520;
+  letter-spacing: -0.04em;
+  margin: 0;
+  text-wrap: pretty;
+}
+#ninth .detail {
+  margin-top: 4.4vh;
+  gap: 19px;
+  height: clamp(100px, 14vh, 178px);
+}
+#ninth #screen {
+  height: 100%;
+  width: auto;
+  aspect-ratio: 1.25;
+  max-width: 15vw;
+  object-fit: contain;
+}
+#ninth .detailcopy {
+  display: grid;
+  gap: 6px;
+  max-width: min(14vw, 200px);
+  font-size: 14px;
+  line-height: 1.37;
+}
+#ninth .detailcopy b {
+  font-weight: 730;
+  font-size: 15px;
+}
+#ninth #caption,
+#ninth #artlabel {
+  color: var(--muted);
+}
+#ninth .art {
+  position: absolute;
+  inset: 1.7% -1.5% 2.8% 32.5%;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+}
+#ninth .art canvas {
+  display: block;
+  touch-action: none;
+  user-select: none;
+  outline-offset: -6px;
+}
+#ninth #glass,
+#ninth #take {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+}
+#ninth #glass:active {
+  cursor: grabbing;
+}
+#ninth #take {
+  cursor: crosshair;
+}
+#ninth .shadow {
+  position: absolute;
+  width: 69%;
+  height: 13%;
+  bottom: 4%;
+  z-index: -1;
+  background: radial-gradient(ellipse at 52% 50%, #1b214c48, #1d355925 32%, #6746a912 54%, transparent 72%);
+  filter: blur(9px);
+  transform: rotate(-3deg);
+}
+#ninth #artlabel {
+  position: absolute;
+  bottom: 0.5%;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 560;
+  letter-spacing: -0.015em;
+  pointer-events: none;
+}
+#ninth .toolbar {
+  border-top: 1px solid var(--line);
+  position: relative;
+  z-index: 2;
+  gap: 5vw;
+  padding: clamp(18px, 3.8vh, 48px) 0;
+}
+#ninth nav {
+  gap: clamp(22px, 3vw, 70px);
+}
+#ninth nav button {
+  font-size: clamp(15px, 1.42vw, 25px);
+  font-weight: 600;
+  letter-spacing: -0.037em;
+  position: relative;
+  color: #555863;
+  gap: 10px;
+  white-space: nowrap;
+}
+#ninth nav button small {
+  font-size: 11px;
+  font-weight: 680;
+  letter-spacing: 0.02em;
+  align-self: baseline;
+  line-height: 1;
+  padding-top: 10px;
+}
+#ninth nav button[aria-pressed='true'] {
+  color: var(--ink);
+  font-weight: 760;
+}
+#ninth nav button[aria-pressed='true'] small {
+  color: #c9380b;
+}
+#ninth nav button[aria-pressed='true']::before {
+  content: '';
+  position: absolute;
+  top: calc(-1 * clamp(18px, 3.8vh, 48px) - 1px);
+  width: 100%;
+  height: 2px;
+  background: var(--ink);
+}
+#ninth .transport {
+  gap: 21px;
+  flex: 1;
+  max-width: 45vw;
+}
+#ninth #play {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 1px solid #1717274a;
+}
+#ninth #play:hover {
+  background: #ffffffaa;
+}
+#ninth .ruler {
+  position: relative;
+  flex: 1;
+  height: 46px;
+  display: grid;
+  align-items: center;
+}
+#ninth .steps {
+  width: 100%;
+  height: 15px;
+  background:
+    repeating-linear-gradient(90deg, #12152896 0 1px, transparent 1px 5%),
+    repeating-linear-gradient(90deg, #10172650 0 1px, transparent 1px 1.25%) center/100% 50% no-repeat;
+}
+#ninth input[type='range'] {
+  margin: 0;
+  cursor: ew-resize;
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  height: 44px;
+  background: transparent;
+  border: 0;
+  position: absolute;
+}
+#ninth input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 3px;
+  height: 32px;
+  background: var(--accent);
+  border-radius: 1px;
+}
+#ninth input::-moz-range-thumb {
+  width: 3px;
+  height: 32px;
+  background: var(--accent);
+  border-radius: 1px;
+  border: none;
+}
+#ninth output {
+  min-width: 81px;
+  font-size: 13px;
+  text-align: right;
+  font-weight: 670;
+  font-variant-numeric: tabular-nums;
+}
+#ninth #notice {
+  position: absolute;
+  top: 0;
+  left: -6000px;
+}
+#ninth dialog {
+  border: none;
+  background: #fff;
+  color: inherit;
+  border-radius: 23px;
+  padding: 38px;
+  max-width: min(550px, 92vw);
+  max-height: 88dvh;
+}
+#ninth dialog::backdrop {
+  background: #20233866;
+  backdrop-filter: blur(11px);
+}
+#ninth .close {
+  position: absolute;
+  right: 20px;
+  top: 20px;
+  border-radius: 50%;
+  font-size: 26px;
+  width: 44px;
+}
+#ninth dialog p,
+#ninth dialog li {
+  font-size: 15px;
+  line-height: 1.48;
+}
+#ninth dialog ol {
+  padding-left: 1.4em;
+}
+#ninth dialog li + li {
+  margin-top: 0.65em;
+}
+#ninth .fine {
+  font-size: 13px;
+  color: var(--muted);
+}
+#ninth #paper {
+  position: relative;
+  padding: min(4%, 2.6vh);
+  height: min(78%, 43vw);
+  background: linear-gradient(116deg, #fff, #fbfaf6);
+  aspect-ratio: 0.96;
+  box-shadow:
+    0 38px 70px -24px #17204450,
+    0 3px 4px #232b4814;
+  transform: rotate(-4deg);
+  display: grid;
+  align-content: center;
+  gap: 10px;
+}
+#ninth #paper canvas {
+  width: 100%;
+  height: auto;
+}
+#ninth #veil {
+  width: 100%;
+  min-width: 0;
+  display: block;
+  cursor: pointer;
+}
+#ninth #paper {
+  min-height: 0;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+#ninth .art {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+#ninth .paperlabel {
+  font-size: 11px;
+  font-weight: 720;
+  letter-spacing: 0.05em;
+}
+#ninth #printtools {
+  display: grid;
+  gap: 14px;
+}
+#ninth .choose {
+  width: 100%;
+  display: flex;
+  gap: 16px;
+}
+#ninth .choose button {
+  justify-content: flex-start;
+  font-size: 15px;
+  gap: 7px;
+}
+#ninth .choose button:before {
+  content: '';
+  width: 11px;
+  height: 11px;
+  border: 1px solid #42455780;
+  border-radius: 100%;
+}
+#ninth .choose button[aria-pressed='true']:before {
+  background: var(--blue);
+  box-shadow: inset 0 0 0 2px #f7f8fb;
+}
+#ninth #recbuttons {
+  gap: 18px;
+}
+#ninth #stage[data-making] .toolbar nav {
+  display: none;
+}
+#ninth #stage[data-making] .transport {
+  max-width: none;
+}
+#ninth #stage[data-making] .transport #play {
+  display: none;
+}
+#ninth #sheets {
+  display: none;
+}
+@media (min-width: 1650px) {
+  #ninth .detailcopy,
+  #ninth #artlabel {
+    font-size: 16px;
+  }
+  #ninth .detailcopy b,
+  #ninth .pill,
+  #ninth .toplinks {
+    font-size: 17px;
+  }
+  #ninth .pill {
+    min-height: 55px;
+  }
+  #ninth .overline {
+    font-size: 13px;
+  }
+}
+@media (max-width: 980px) {
+  #ninth #desc {
+    max-width: 32vw;
+  }
+  #ninth .art {
+    left: 34%;
+  }
+  #ninth .detail {
+    gap: 8px;
+  }
+  #ninth #screen {
+    max-width: 14vw;
+  }
+  #ninth .detailcopy {
+    font-size: 13px;
+    max-width: 16vw;
+  }
+  #ninth .toplinks {
+    gap: 20px;
+  }
+  #ninth .transport {
+    gap: 14px;
+  }
+}
+@media (max-width: 730px), (max-aspect-ratio: 4/5) {
+  #ninth {
+    --pad: 5.25vw;
+  }
+  #ninth #stage {
+    min-height: max(634px, 100dvh);
+  }
+  #ninth .mast {
+    padding-top: max(18px, env(safe-area-inset-top));
+  }
+  #ninth .brand {
+    font-size: 18px;
+    gap: 6px;
+  }
+  #ninth .brand svg {
+    width: 31px;
+  }
+  #ninth .toplinks {
+    gap: 16px;
+    font-size: 13px;
+  }
+  #ninth .pill {
+    font-size: 13px;
+    min-height: 42px;
+    padding: 0 15px;
+  }
+  #ninth .hero {
+    grid-template-columns: 100%;
+    grid-template-rows: auto minmax(192px, 1fr) auto;
+    align-content: stretch;
+    align-items: center;
+    padding: clamp(15px, 3.7vh, 46px) 0 1.7vh;
+    gap: 3px;
+  }
+  #ninth .intro {
+    grid-row: 1;
+  }
+  #ninth .overline {
+    font-size: 9px;
+    gap: 10px;
+  }
+  #ninth h1 {
+    font-size: clamp(50px, 7.3dvh, 88px);
+    margin: 10px 0 12px -0.04em;
+    line-height: 1.02;
+  }
+  #ninth #desc {
+    min-height: 0;
+    font-size: clamp(15px, 1.9dvh, 19px);
+    max-width: 36em;
+    line-height: 1.35;
+  }
+  #ninth .art {
+    position: relative;
+    inset: auto;
+    grid-area: 2/1/3/2;
+    align-self: stretch;
+    margin: 0 -4vw;
+  }
+  #ninth .detail {
+    grid-row: 3;
+    gap: 18px;
+    justify-self: center;
+    justify-content: center;
+    margin-top: 8px;
+    height: clamp(68px, 10.6dvh, 112px);
+  }
+  #ninth .detailcopy {
+    max-width: 46vw;
+    font-size: 13px;
+    gap: 2px;
+  }
+  #ninth .detailcopy b {
+    font-size: 14px;
+  }
+  #ninth #screen {
+    max-width: 30vw;
+  }
+  #ninth .shadow {
+    bottom: 8%;
+  }
+  #ninth #artlabel {
+    font-size: 11px;
+    bottom: 0.4%;
+  }
+  #ninth .toolbar {
+    display: grid;
+    gap: 6px;
+    grid-template-columns: 100%;
+    padding: 8px 0 max(14px, env(safe-area-inset-bottom));
+  }
+  #ninth nav {
+    justify-content: space-between;
+    gap: 0;
+  }
+  #ninth nav button {
+    font-size: 15px;
+    gap: 6px;
+  }
+  #ninth nav button small {
+    padding-top: 9px;
+    font-size: 10px;
+  }
+  #ninth nav button[aria-pressed='true']::before {
+    top: -9px;
+  }
+  #ninth .transport {
+    max-width: none;
+    gap: 14px;
+  }
+  #ninth #play {
+    width: 42px;
+    height: 42px;
+  }
+  #ninth output {
+    min-width: 70px;
+    font-size: 12px;
+  }
+  #ninth #paper {
+    height: min(74%, 65vw);
+    padding: min(3vw, 2vh);
+    gap: 6px;
+  }
+  #ninth .paperlabel {
+    font-size: 8px;
+  }
+  #ninth #printtools {
+    display: flex;
+    gap: 6vw;
+  }
+  #ninth .choose {
+    gap: 12px;
+    width: auto;
+  }
+  #ninth .choose button {
+    font-size: 13px;
+  }
+  #ninth dialog {
+    padding: 30px 24px;
+  }
+  #ninth h2 {
+    font-size: 44px;
+  }
+  #ninth .close {
+    right: 12px;
+    top: 12px;
+  }
+}
+@media (max-width: 360px) {
+  #ninth .brand {
+    font-size: 16px;
+  }
+  #ninth .toplinks {
+    gap: 9px;
+  }
+  #ninth #create svg {
+    display: none;
+  }
+  #ninth .pill {
+    padding: 0 12px;
+  }
+  #ninth nav button {
+    font-size: 14px;
+    gap: 4px;
+  }
+  #ninth #info svg {
+    display: none;
+  }
+  #ninth #printtools {
+    gap: 14px;
+  }
+}
+@media (max-height: 710px) and (max-width: 730px) {
+  #ninth .hero {
+    padding-top: 10px;
+  }
+  #ninth .detail {
+    margin-top: 0;
+  }
+  #ninth .toolbar {
+    padding-bottom: 10px;
+  }
+  #ninth .overline {
+    gap: 7px;
+  }
+  #ninth .mast {
+    padding-top: 12px;
+  }
+  #ninth .brand {
+    gap: 4px;
+  }
+  #ninth h1 {
+    font-size: 44px;
+  }
+}
+@media print {
+  #ninth {
+    background: white;
+    color: #101124;
+    margin: 0;
+  }
+  #ninth #stage,
+  #ninth dialog {
+    display: none !important;
+  }
+  #ninth #sheets {
+    display: block;
+  }
+  #ninth #sheets section {
+    display: block;
+    width: 210mm;
+    height: 296mm;
+    padding: 14mm 15mm 0;
+    break-after: page;
+  }
+  #ninth #sheets section:last-child {
+    break-after: auto;
+  }
+  #ninth #sheets header {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 4mm;
+    letter-spacing: 0.07em;
+    font-size: 9pt;
+  }
+  #ninth #sheets h1 {
+    font-size: 27pt;
+    letter-spacing: -0.06em;
+    line-height: 1.15;
+    margin: 0 0 2.5mm 0;
+  }
+  #ninth #sheets p {
+    font-size: 10pt;
+    line-height: 1.33;
+    margin: 0 0 6mm 0;
+    min-height: 15mm;
+    letter-spacing: -0.015em;
+  }
+  #ninth .tile {
+    width: 180mm;
+    height: 180mm;
+    outline: 0.15mm solid #d5d6e0;
+    overflow: hidden;
+    margin-bottom: 6mm;
+  }
+  #ninth #sheets svg {
+    width: 180mm;
+    height: 180mm;
+  }
+  #ninth #sheets footer {
+    font-size: 8pt;
+    letter-spacing: 0.075em;
+    color: #555;
+  }
+}
