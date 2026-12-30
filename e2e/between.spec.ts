@@ -4,6 +4,7 @@ test('Between Us carries both gestures between independent browser sessions', as
   test.setTimeout(90_000);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('./');
+  await page.getByRole('button', { name: 'Menu' }).click();
   await page.getByRole('link', { name: 'Between Us' }).click();
   await expect(page).toHaveURL(/\/between-us\/$/);
   const scene = page.locator('.bu-turn');

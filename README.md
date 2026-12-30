@@ -1,6 +1,10 @@
 # WHOLE
 
-A collection of eight interactive glass sculptures in a seamless light studio. The pieces share a single canvas. The separate `/lab/` route measures the rendering engine.
+[WHOLE](https://ejaubashi.github.io/WHOLE/) opens with **A Quarter Turn**. Drag the sculpture until its thirteen glass ribbons form the letter O at 0° or the seven-ring WHOLE mark at 90°. Choose either end of the dial to jump to that view. With the dial focused, use the arrows, Home or End. **Play study** turns the glass through both views in 12 seconds. Escape restores your angle.
+
+The homepage uses two projections of one fixed mesh. The letter follows the sampled contours of Bodoni Moda 500, and the rings follow the same ellipse angles as the header mark. Browsers without WebGL 2 can turn through 15 rendered views.
+
+Choose **Scenes** to enter any of the eight sculptures or **Menu → Full gallery** to start with [Whole](https://ejaubashi.github.io/WHOLE/gallery/). The gallery pieces and the 72-second film share a single canvas. The separate `/lab/` route measures the rendering engine.
 
 ## Sculptures
 
@@ -8,7 +12,7 @@ Each piece has its own material and silhouette. A soft shadow and a narrow spect
 
 | Scene | Route | Interaction |
 | --- | --- | --- |
-| Whole | `/` | Drag to turn the folded ribbons. Hold to align them with the seven ellipses of the WHOLE mark. |
+| Whole | `/gallery/` | Drag to turn the folded ribbons. Hold to align them with the seven ellipses of the WHOLE mark. |
 | Light | `/light/` | Move the light across 108 golden rays. |
 | Touch | `/touch/` | Tap to send a pulse through three layers of rippling glass. |
 | Orbit | `/orbit/` | Drag to tilt three beaded copper rings around an eclipse. |

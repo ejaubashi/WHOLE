@@ -10,6 +10,7 @@ test('a visit from Whole can cast an opening and reveal both films without WebGL
     } as typeof getContext;
   });
   await page.goto('./');
+  await page.getByRole('button', { name: 'Menu' }).click();
   const link = page.getByRole('link', { name: 'The Ninth' });
   await expect(link).toBeInViewport();
   await link.click();
@@ -31,6 +32,7 @@ test('a visit from Whole can cast an opening and reveal both films without WebGL
   await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
   await expect(page.locator('#sheets svg')).toHaveCount(2);
   await page.getByRole('link', { name: 'Return to WHOLE' }).click();
+  await page.getByRole('button', { name: 'Menu' }).click();
   await expect(link).toBeVisible();
   expect(await page.pageErrors()).toEqual([]);
 });

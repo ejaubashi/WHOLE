@@ -1,5 +1,5 @@
 export const STUDIES = [
-  { path: '/', word: 'Whole', gesture: 'Hold to align the rings' },
+  { path: '/gallery/', word: 'Whole', gesture: 'Hold to align the rings' },
   { path: '/light/', word: 'Light', gesture: 'Drag to move the light' },
   { path: '/touch/', word: 'Touch', gesture: 'Tap to send ripples' },
   { path: '/orbit/', word: 'Orbit', gesture: 'Drag to tilt the rings' },

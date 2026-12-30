@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 test('pour, sculpt, freeze, relight and replay the same surface', async ({ page }) => {
-  await page.goto('./');
+  await page.goto('./gallery/');
   const canvas = page.locator('canvas');
   await expect(canvas).toHaveAttribute('data-phase', 'settled', { timeout: 20_000 });
   await page.mouse.move(450, 300);
@@ -82,7 +82,7 @@ test('a browser without a graphics context gets a navigable still', async ({ pag
       return type.startsWith('webgl') ? null : Reflect.apply(getContext, this, [type, ...args]);
     };
   });
-  await page.goto('./');
+  await page.goto('./gallery/');
   await expect(page.getByText('Still edition')).toBeVisible();
   await expect.poll(() => page.locator('picture img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
   await page.getByRole('link', { name: /Next study/ }).click();
@@ -137,7 +137,7 @@ test('film plays, pauses, seeks and returns to the custom word on the same canva
 test('the mobile scene picker shows all eight stills and opens each new chapter', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('./');
+  await page.goto('./gallery/');
   const picker = page.getByRole('dialog', { name: 'Scenes' });
   for (const word of ['Orbit', 'Bloom', 'Storm', 'Abyss', 'Aurora']) {
     await page.getByRole('button', { name: 'Scenes' }).click();
@@ -207,7 +207,7 @@ test('Rise reaches an interactive Aurora and replays on the same mobile canvas',
 test('the scene strip supports keyboard previews and keeps hidden custom lettering across scenes', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 1100, height: 680 });
-  await page.goto('./');
+  await page.goto('./gallery/');
   const canvas = page.locator('canvas');
   await expect(canvas).toHaveAttribute('data-study', 'Whole');
   const first = await canvas.elementHandle();
@@ -246,7 +246,7 @@ test('the scene strip supports keyboard previews and keeps hidden custom letteri
 
 test('film controls fade during playback, wake on movement and preview scenes without seeking', async ({ page }) => {
   await page.setViewportSize({ width: 640, height: 400 });
-  await page.goto('./');
+  await page.goto('./gallery/');
   await page.getByRole('button', { name: 'About' }).click();
   await page.getByRole('dialog').getByRole('button', { name: /Play film/ }).click();
   const transport = page.locator('.transport');
