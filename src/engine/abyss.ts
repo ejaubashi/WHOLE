@@ -31,8 +31,7 @@ export function createAbyss(view: View, lettering: THREE.Texture, noise: THREE.T
   const passage = uniform(0);
   const noiseAt = (coord: V2) => texture(noise, coord).rg.sub(0.5);
 
-  // Light from the outer canals adds to the transparent bell. Depth
-  // attenuates the far side and a pulse travels from crown to free tips.
+  // The ribs have a sharp, travelling highlight over a softer inner glow.
   const scene = new THREE.Scene();
   const camera = new THREE.OrthographicCamera();
   camera.position.z = 6;
@@ -43,11 +42,11 @@ export function createAbyss(view: View, lettering: THREE.Texture, noise: THREE.T
   const pulse = sin(t.mul(2.16));
   const comb = cos(height.mul(47).add(depth.mul(16)).add(t.mul(6.48)));
   const flare = pow(normalView.z.clamp(0, 1).oneMinus(), 2.21).add(.121);
-  const tint = mix(vec3(1, .426, .105), vec3(.075, .913, 1), smoothstep(-.21, .317, height.sub(depth.mul(.12))));
+  const tint = mix(vec3(.961, .274, .818), vec3(.09, .861, 1), smoothstep(-.64, .29, height.sub(depth.mul(.37))));
   const crest = glow(height.mul(4.5).sub(pulse.mul(1.7))).mul(.46);
-  const light = flare.add(smoothstep(.88, 1, comb).mul(.83)).mul(crest.add(.83).add(power.mul(.41)))
-    .mul(smoothstep(-.74, .52, depth).mul(.86).add(.27)).mul(ascent.oneMinus()).mul(reveal);
-  material.fragmentNode = vec4(tint.mul(light).mul(smoothstep(.03, .41, height.abs()).mul(.47).add(.62)), 1);
+  const light = flare.add(smoothstep(.9, 1, comb).mul(.67)).mul(crest.add(.52).add(power.mul(.29)).add(smoothstep(.22, .58, height.negate()).mul(.54)))
+    .mul(smoothstep(-.36, .34, depth).mul(.89).add(.11)).mul(ascent.oneMinus()).mul(reveal);
+  material.fragmentNode = vec4(tint.mul(light), 1);
   material.transparent = true;
   material.blending = THREE.AdditiveBlending;
   material.depthTest = material.depthWrite = false;
@@ -139,11 +138,12 @@ export function createAbyss(view: View, lettering: THREE.Texture, noise: THREE.T
     camera.top = CENTRE_Y * spanY;
     camera.bottom = camera.top - spanY;
     camera.updateProjectionMatrix();
-    mantle.position.set(shift.value.x, shift.value.y - ascent.value * spanY * .73 - .064 * reveal.value, 0)
+    mantle.position.set(shift.value.x, shift.value.y - ascent.value * spanY * .73, 0)
       .multiplyScalar(zoom.value);
-    mantle.scale.setScalar(reveal.value * zoom.value);
+    mantle.scale.setScalar(reveal.value * zoom.value * 1.116);
     mantle.morphTargetInfluences![0] = .5 + .5 * Math.sin(seconds * 2.16);
-    mantle.rotation.set(.103 + .074 * Math.sin(seconds * 1.08), seconds * .28, -flow.value * .215, 'ZXY');
+    mantle.rotation.set(.136 * Math.sin(seconds * .57), .63 * Math.sin(seconds * .61 - 1.04) + flow.value * .91,
+      .093 * Math.sin(seconds * .6) - flow.value * .215, 'ZXY');
   }
   return {
     fragment, update,

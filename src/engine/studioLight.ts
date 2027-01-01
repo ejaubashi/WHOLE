@@ -4,7 +4,7 @@ import {
   screenCoordinate, sin, smoothstep, uniform, uv, vec2, vec3,
 } from 'three/tsl';
 import { CENTRE_Y } from '@/core/film';
-import { WAVE_LIFE, WAVE_SPEED } from '@/core/pins';
+import { WAVE_LIFE, WAVE_SPEED } from '@/core/kinetic';
 import type { framing, StudioMotion } from '@/core/studio';
 import { createWeather } from './weather';
 import type { View } from './view';

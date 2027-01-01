@@ -3,30 +3,44 @@ import { attribute, min, normalView, smoothstep, vec4 } from 'three/tsl';
 import { CENTRE_Y } from '@/core/film';
 import type { framing, StudioMotion } from '@/core/studio';
 
-// Cut an icosphere into individual triangular prisms. The polar caps
-// bend away from the core, revealing a seam of fractured crystal.
+// Cut both halves along a zigzag fault. Each triangular prism has a
+// separate pivot, allowing the two ridges to shear past one another.
 function crystals() {
-  const globe = new THREE.IcosahedronGeometry(.723, 2);
-  const corners = globe.getAttribute('position');
-  const pieces = Array.from({ length: corners.count / 3 }, (_, i) => {
-    const outer = [0, 1, 2].map(j => new THREE.Vector3().fromBufferAttribute(corners, i * 3 + j));
-    const centre = outer.reduce((sum, p) => sum.add(p), new THREE.Vector3()).divideScalar(3);
-    const normal = centre.clone().normalize();
+  const rows = 13, columns = 4;
+  return Array.from({ length: 2 * columns * rows }, (_, i) => {
+    const side = i % 2 ? 1 : -1;
+    const row = Math.floor(i / (2 * columns));
+    const col = Math.floor(i / 2) % columns;
+    const phase = col / columns;
+    const u = row / (rows - 1);
+    const v = 2 * u - 1;
+    const fault = .39 * v - .233 * Math.tanh(14 * v);
+    const outer = .58 * (1 - v * v) ** .68 + .037;
+    const jag = .07 * Math.cos(i * 16.65);
+    const a = (col + .44 * v) * 2 * Math.PI / columns;
+    const reach = outer * (.66 + .318 * Math.sin(row * .6 + phase));
+    const x = fault + side * (.226 + .519 * reach + jag);
+    const y = .752 * v - .083 * side;
+    const z = .239 * Math.sin(a) * (1 - .72 * v * v);
+    const centre = new THREE.Vector3(x, y, z);
     const axis = new THREE.Vector3(Math.sin(4 * i), Math.cos(3 * i), Math.sin(i + 1)).normalize();
-    const depth = .097 + .038 * Math.sin(i * 35);
-    const inner = outer.map(p => p.clone().sub(centre).multiplyScalar(.69).addScaledVector(normal, -depth));
-    outer.forEach(p => p.sub(centre).multiplyScalar(.928));
-    const vertices = [outer[0]!, outer[1]!, outer[2]!, inner[0]!, inner[2]!, inner[1]!];
+    const length = (.122 + reach * .625) * (.8 + .22 * Math.cos(a));
+    const dx = .079 * Math.cos(a);
+    const h = .046 + .023 * Math.cos(i * 67);
+    const upper = [
+      new THREE.Vector3(-length, h, dx),
+      new THREE.Vector3(.254 * length, h, .122),
+      new THREE.Vector3(length, h * .21, -.082),
+    ];
+    const lower = upper.map(p => new THREE.Vector3(.924 * p.x, -h, p.z - .021));
+    const vertices = [upper[0]!, upper[1]!, upper[2]!, lower[0]!, lower[2]!, lower[1]!];
     for (let j = 0; j < 3; j++) {
       const k = (j + 1) % 3;
-      vertices.push(outer[j]!, inner[j]!, inner[k]!, outer[j]!, inner[k]!, outer[k]!);
+      vertices.push(upper[j]!, lower[j]!, lower[k]!, upper[j]!, lower[k]!, upper[k]!);
     }
-    const bore = new THREE.Vector3(normal.x, normal.y, 0).normalize();
-    const step = bore.multiplyScalar(Math.abs(normal.z) ** 2 * (.18 + .16 * Math.cos(i * 4) ** 2));
+    const step = new THREE.Vector3(side * (.057 + .043 * Math.cos(3 * a)), .061 * side, 0);
     return { centre, vertices, axis, step, speed: .32 + .85 * Math.sin(i * 162.63) ** 4 };
   });
-  globe.dispose();
-  return pieces;
 }
 
 export function createShards() {
@@ -65,19 +79,20 @@ export function createShards() {
     shell.scale.setScalar(size * 0.93);
     const { flight, spin, fall } = motion.strike;
     const t = motion.seconds;
-    const rift = 1.02 + .21 * Math.sin(t * 1.37);
-    turn.setFromEuler(pose.set(.21 * Math.sin(t * .53), .26 * Math.cos(t * .71) + motion.wind * 1.5, t * .25 + motion.wind * .73, 'ZXY'));
+    const rift = .9 + .55 * Math.sin(t * 1.37);
+    turn.setFromEuler(pose.set(.27 + .151 * Math.sin(t * .53), .57 * Math.cos(t * .71) + motion.wind * 1.5,
+      -.29 + Math.cos(t * .38) * .17 + motion.wind * .57, 'ZXY'));
     const scatter = flight ** 1.65;
     let index = 0;
     for (const piece of pieces) {
       centre.copy(piece.centre).addScaledVector(piece.step, rift);
-      const burst = 1 + piece.speed * scatter * 1.55;
+      const burst = 1 + piece.speed * scatter * 1.46;
       centre.x *= burst;
       centre.z *= burst;
       centre.y *= 1 + piece.speed * scatter * .42;
       centre.applyQuaternion(turn);
       centre.y += flight * .09 - fall;
-      rotation.setFromAxisAngle(piece.axis, .32 * piece.speed * rift + spin * flight * (piece.speed * 4 + 0.6)).multiply(turn);
+      rotation.setFromAxisAngle(piece.axis, piece.speed * (.248 + .311 * rift) + spin * flight * (piece.speed * 4 + 0.6)).multiply(turn);
       for (const vertex of piece.vertices) {
         point.copy(vertex).applyQuaternion(rotation).multiplyScalar(1 - scatter * .47).add(centre);
         positions.setXYZ(index++, point.x, point.y, point.z);

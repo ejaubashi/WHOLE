@@ -46,9 +46,9 @@ export function createLens(view: View, fluid: Fluid | null, fluidRadius: number,
     const p = studio.plane(uv()).toVar();
     const local = p.sub(shift);
     // A satellite of live liquid in Whole becomes the core of Touch.
-    const size = vec2(squash.add(1), squash.oneMinus()).mul(touchMode.mul(.295).add(.144)).mul(fill);
+    const size = vec2(squash.add(1), squash.oneMinus()).mul(touchMode.mul(.117).add(.144)).mul(fill);
     const orbit = vec2(cos(t.mul(0.48)).mul(0.065).add(.856), sin(t.mul(0.7)).mul(0.056).add(.57));
-    const offset = orbit.mul(touchMode.oneMinus()).mul(beads).add(vec2(0, sin(t.mul(2.62)).mul(.033).add(.586)).mul(touchMode).mul(fill));
+    const offset = orbit.mul(touchMode.oneMinus()).mul(beads).add(vec2(0, sin(t.mul(2.62)).mul(.082)).mul(touchMode).mul(fill));
     const brush = p.sub(view.pointerOrigin.xy);
     const pressure = exp(dot(brush, brush).mul(-11)).mul(view.pointerStrength);
     const v = local.sub(offset).div(size).add(brush.mul(pressure).mul(1.6)).toVar();
@@ -188,9 +188,9 @@ export function createLens(view: View, fluid: Fluid | null, fluidRadius: number,
       glass.mulAssign(shade.mul(.6).oneMinus());
       If(touchMode.greaterThan(0), () => {
         const height = p.y.sub(shift.y).sub(z.mul(.41));
-        const water = smoothstep(-.61, .32, height);
+        const water = smoothstep(-.66, .72, height);
         glass.mulAssign(mix(vec3(.44, .54, .77), vec3(1), water));
-        glass.addAssign(vec3(.24, .93, 1).mul(bell(height.sub(.149).mul(13))).mul(.36));
+        glass.addAssign(vec3(.24, .93, 1).mul(bell(height.sub(.149).mul(13))).mul(.146));
       });
       const line = bell(sweep.add(.59).mul(31)).add(bell(sweep.sub(.42).mul(43)));
       const sparkle = pow(max(dot(r, sun), 0), 123);
@@ -208,7 +208,9 @@ export function createLens(view: View, fluid: Fluid | null, fluidRadius: number,
       // The central light reflects in the two facing stacks of lenses.
       If(warm.greaterThan(0), () => {
         const d = length(p.sub(shift)).div(fill);
-        const heat = bell(d.mul(2.84)).mul(mesh.mul(.38).add(.42));
+        const heat = bell(d.mul(2.84)).mul(mesh.mul(.16).add(.29));
+        const copper = smoothstep(-.76, .72, z.add(side.mul(.43)));
+        glass.mulAssign(mix(vec3(.86, .51, .42), vec3(.99, .933, .747), copper));
         glass.addAssign(vec3(1, .553, .149).mul(heat));
         glass.addAssign(vec3(1, .89, .512).mul(bell(d.mul(12)).mul(.73)));
       });

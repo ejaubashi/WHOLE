@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { MARK } from './mark';
 import { sweep, type Form } from './sculpture';
 
-const forms: Form[] = ['fold', 'solar', 'orbit', 'bloom', 'mantle', 'silk'];
+const forms: Form[] = ['fold', 'orbit', 'bloom', 'mantle', 'silk'];
 
 // A closed mesh can still face inward, particularly on a mirrored wing.
 // Sum the signed volumes of the tetrahedra between each face and the origin.
@@ -25,13 +25,13 @@ function checkOutward(indices: Uint16Array, p: Float32Array) {
 
 describe('gallery forms', () => {
   it.each(forms)('closes every component of the %s mesh with consistent winding', form => {
-    const { indices, rest, flexed, held } = sweep(form);
+    const { indices, rest, flexed, held, open } = sweep(form);
     const count = rest.length / 3;
     expect(count).toBeLessThan(65536);
     expect(new Set(indices).size).toBe(count);
     // Each capped component has Euler characteristic two. The closed
-    // loops contribute zero, including both rails in Orbit.
-    const capped = { fold: 0, solar: 26, orbit: 60, bloom: 17, mantle: 32, silk: 46 };
+    // loops contribute zero, including the rings in Orbit.
+    const capped = { fold: 0, orbit: 60, bloom: 26, mantle: 83, silk: 44 };
     expect(count - indices.length / 6).toBe(2 * capped[form]);
     expect(flexed).toHaveLength(rest.length);
 
@@ -53,6 +53,7 @@ describe('gallery forms', () => {
     checkOutward(indices, rest);
     checkOutward(indices, flexed);
     if (held) checkOutward(indices, held);
+    if (open) checkOutward(indices, open);
     expect(rest.every(v => Math.abs(v) < 1)).toBe(true);
     expect(flexed.every(v => Math.abs(v) < 1)).toBe(true);
     expect(flexed.some((v, i) => Math.abs(v - rest[i]!) > 0.01)).toBe(true);

@@ -73,9 +73,9 @@ export function createAurora(view: View, lettering: THREE.Texture, noise: THREE.
       const bend = n.xy.mul(n.z).mul(-0.065);
       const letters = vec3(inkAt(world.add(bend.mul(0.94))), inkAt(world.add(bend)), inkAt(world.add(bend.mul(1.06))));
       const sea = mix(vec3(0.018, 0.041, 0.115), bg, 0.42);
-      const glass = mix(sea, spectral, band.mul(.6).add(.298).add(g.a.mul(.211))).add(tint.mul(0.12))
+      const glass = mix(sea, spectral, band.mul(.643).add(.319).add(g.a.mul(.27))).add(tint.mul(0.12))
         .add(letters.mul(0.3)).add(pearl.mul(streak.mul(.69).add(pow(spec, 72).mul(2.1))))
-        .add(spectral.mul(pow(rim, 2)).mul(power.mul(.61).add(.57)));
+        .add(spectral.mul(pow(rim, 2)).mul(power.mul(.64).add(.67)));
       const facing = smoothstep(aa.negate(), aa, g.a);
       const woven = mix(glass, pearl, ink.mul(facing.mul(.73).oneMinus()));
       color.assign(mix(color, woven, coverage));
@@ -108,7 +108,7 @@ export function createAurora(view: View, lettering: THREE.Texture, noise: THREE.
     camera.top = CENTRE_Y * spanY;
     camera.bottom = camera.top - spanY;
     camera.updateProjectionMatrix();
-    ribbon.morphTargetInfluences![0] = 0.5 + 0.5 * Math.sin(seconds * 0.73);
+    ribbon.morphTargetInfluences![0] = .5 + .5 * Math.sin(seconds * .73 + x * 1.6);
     ribbon.rotation.set(
       Math.sin(seconds * 0.52) * 0.31 - y * 0.65 - lift.value * 1.7,
       Math.sin(seconds * 0.38) * 0.32 + x * .91, -.065 + 0.109 * Math.sin(seconds * 0.36) + lift.value * 2.4,

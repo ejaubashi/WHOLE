@@ -8,18 +8,18 @@ Choose **Scenes** to enter any of the eight sculptures or **Menu → Full galler
 
 ## Sculptures
 
-Each piece has its own material and silhouette. A soft shadow and a narrow spectrum of refracted light follow the sculpture across the studio floor. The gallery opens with the sculptures alone. Choose **Aa** to see lettering pass between the folds of glass. The film keeps its titles.
+Each piece has its own material and silhouette. A soft shadow and a narrow spectrum of refracted light follow the sculpture across the studio floor. The lettering passes between the folds of the glass as it turns.
 
 | Scene | Route | Interaction |
 | --- | --- | --- |
-| Whole | `/gallery/` | Drag to turn thirteen twisted panes of glass. Hold to align them with the seven ellipses of the WHOLE mark. |
-| Light | `/light/` | Drag to rotate two stacks of golden lenses around a luminous pearl. |
-| Touch | `/touch/` | Tap to send a wave through 265 glass pins beneath a floating drop. |
-| Orbit | `/orbit/` | Drag to tilt two trains of copper moons around an eclipse. |
-| Bloom | `/bloom/` | Hold to open two spirals of folded glass petals. |
-| Storm | `/storm/` | Tap to scatter 180 crystal prisms with lightning or drag to turn the wind. |
-| Abyss | `/abyss/` | Drag to guide the current and hold to light up the ribs of the jellyfish. |
-| Aurora | `/aurora/` | Drag to paint stars around a pair of pleated wings. |
+| Whole | `/gallery/` | Hold to draw a thirteen-strand knot through a folded triangle into the seven ellipses of the WHOLE mark. |
+| Light | `/light/` | Drag to wind or unwind a helix of 66 golden lenses. |
+| Touch | `/touch/` | Tap to stretch two opposing waves of suspended droplets. |
+| Orbit | `/orbit/` | Drag to tilt a folded disk of copper rings around an eclipse. |
+| Bloom | `/bloom/` | Hold to roll back two layers of glass petals and reveal their filaments. |
+| Storm | `/storm/` | Tap to scatter two fractured ridges of crystal with lightning or drag to turn the wind. |
+| Abyss | `/abyss/` | Drag to guide the current and hold to light up the spiral shell. |
+| Aurora | `/aurora/` | Drag to paint stars around two layers of light wound in opposite directions. |
 
 ## The Ninth
 

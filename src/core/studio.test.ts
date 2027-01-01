@@ -27,13 +27,6 @@ describe('studio', () => {
     expect(motion.opening).toBeLessThan(.01);
   });
 
-  it('keeps the gallery clear of the header without shrinking portrait views or film shots', () => {
-    const { spanY } = framing(900, 600);
-    expect((CENTRE_Y - .91 / spanY) * 600).toBeGreaterThan(76);
-    expect(framing(900, 600, 1).spanY).toBeCloseTo(1 / .355);
-    expect(framing(390, 844).spanX).toBeCloseTo(1 / .465);
-  });
-
   it.each([[390, 844], [1920, 1080], [844, 390]])('frames the pour at %i × %i', (width, height) => {
     const { spanX, spanY, wordWidth } = framing(width, height);
     expect(wordWidth).toBeLessThan(spanX);

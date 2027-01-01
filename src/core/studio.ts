@@ -26,14 +26,10 @@ export interface StudioSettings {
 }
 
 // The same units are used for the orthographic lens and pointer hit testing.
-export function framing(width: number, height: number, zoom?: number) {
-  // Leave the top of a turning pane clear of the header on short screens.
-  // Film shots supply their own zoom and play without the header.
-  const header = Math.min(height * .18, 52 + height * .048);
-  const clearance = (height * CENTRE_Y - header) / .91;
-  const scale = Math.min(width * .465, height * .355, zoom === undefined ? clearance : Infinity);
+export function framing(width: number, height: number, zoom = 1) {
+  const scale = Math.min(width * 0.465, height * 0.355);
   // Pull the camera back on narrow screens so the title survives the move.
-  const cameraScale = 1 + ((zoom ?? 1) - 1) * Math.min(1, width / height);
+  const cameraScale = 1 + (zoom - 1) * Math.min(1, width / height);
   return {
     cameraScale,
     spanX: width / scale,

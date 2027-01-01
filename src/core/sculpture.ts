@@ -1,6 +1,6 @@
 import { MARK } from './mark';
 
-export type Form = 'fold' | 'solar' | 'orbit' | 'bloom' | 'mantle' | 'silk';
+export type Form = 'fold' | 'orbit' | 'bloom' | 'mantle' | 'silk';
 const { sin, cos, PI } = Math;
 const turn = PI * 2;
 
@@ -14,13 +14,15 @@ const blade = (rings: number, sides: number, surface: Profile): Part => ({ rings
 
 // All poses use the same welded vertices. Loops close at both seams.
 // Blades have one shared vertex at each tip to avoid coincident triangles.
-function combine(parts: Part[], target?: (part: number, u: number, v: number) => Vector) {
+type Pose = (part: number, u: number, v: number) => Vector;
+function combine(parts: Part[], target?: Pose, crossing?: Pose) {
   const count = parts.reduce((n, p) => n + p.rings * p.sides + (p.cap ? 2 : 0), 0);
   if (count > 65535) throw new RangeError('Sculpture exceeds 16-bit vertex budget');
   const indices = new Uint16Array(parts.reduce((n, p) => n + 6 * p.rings * p.sides, 0));
   const rest = new Float32Array(count * 3);
   const flexed = new Float32Array(count * 3);
   const held = target ? new Float32Array(count * 3) : undefined;
+  const open = crossing ? new Float32Array(count * 3) : undefined;
   let cursor = 0, index = 0;
   function triangle(a: number, b: number, c: number) {
     indices[index++] = a; indices[index++] = b; indices[index++] = c;
@@ -30,6 +32,7 @@ function combine(parts: Part[], target?: (part: number, u: number, v: number) =>
       rest.set(surface(u, v, 0), cursor * 3);
       flexed.set(surface(u, v, 1), cursor * 3);
       if (target) held!.set(target(part, u, v), cursor * 3);
+      if (crossing) open!.set(crossing(part, u, v), cursor * 3);
       cursor++;
     }
     const start = cursor;
@@ -53,7 +56,7 @@ function combine(parts: Part[], target?: (part: number, u: number, v: number) =>
     }
     if (cap) vertex(PI, 0);
   }
-  return { indices, rest, flexed, held };
+  return { indices, rest, flexed, held, open };
 }
 
 // Every other ribbon describes an ellipse from the mark. The remaining
@@ -95,132 +98,172 @@ export function originalFold() {
   return combine(parts, signature);
 }
 
-// Sweep a rounded square in polar coordinates. Keeping the parameter angle
-// continuous lets each pane unwind into its ellipse without crossing the axis.
+// Carry an elliptical bundle along a three-crossing knot. The in-plane
+// normal and binormal give each strand a continuous frame around the loop.
 function shell() {
   const count = 2 * MARK.angles.length - 1;
   return Array.from({ length: count }, (_, i) => {
     const q = 2 * i / (count - 1) - 1;
+    const theta = turn * i / count;
     return loop(FOLD_RINGS, FOLD_SIDES, (u, v, flex) => {
       const t = flex - .28;
-      const a = u + q * (.76 + t * .6) + .06 * sin(2 * u);
-      const square = (cos(u) ** 6 + sin(u) ** 6) ** (-1 / 6);
-      const r = (.56 + .09 * cos(q * 3 + t) + .096 * cos(v)) * square;
-      const roll = .149 * sin(2 * u + 1.6 * q);
-      const bevel = .034 * sin(v) + .018 * cos(2 * v) + .033 * cos(v) * cos(3 * u + 2 * q);
-      const z = .432 * q + bevel + roll;
-      return polar(a, r, z);
+      const a = u + .08 * sin(3 * u + 2 * t);
+      const b = -2 * a;
+      const x = .253 * cos(a) + .465 * cos(b);
+      const y = .253 * sin(a) + .465 * sin(b);
+      const z = .385 * sin(3 * a + .36 * t) + .049 * sin(2 * a);
+      const dx = -.253 * sin(a) + .93 * sin(b);
+      const dy = .253 * cos(a) - .93 * cos(b);
+      const dz = 1.155 * cos(3 * a + .36 * t) + .098 * cos(2 * a);
+      const planar = Math.hypot(dx, dy), length = Math.hypot(planar, dz);
+      const nx = dy / planar, ny = -dx / planar;
+      const twist = 3 * a + t * 1.07 + .37 * sin(2 * a) + .61 * q;
+      const swell = .5 + .5 * cos(3 * a + theta * 2 + t * 2);
+      const fine = i % 3 === 2;
+      const w = fine ? .011 : .027 + .047 * swell;
+      const thick = fine ? .011 : .018 + .043 * swell;
+      const radial = cos(theta) * (.188 + .049 * sin(a * 2)) + w * cos(v);
+      const depth = sin(theta) * (.154 + .097 * sin(2 * a)) + thick * sin(v);
+      const m = radial * cos(twist) - depth * sin(twist);
+      const n = radial * sin(twist) + depth * cos(twist);
+      return [x + nx * m + ny * dz / length * n, y + ny * m - nx * dz / length * n, z + n * planar / length];
     });
   });
 }
 
-// Sections of a lens separate at the equator and slide past each other.
-// Each plate is slightly convex on both faces to catch a moving highlight.
-function splitSun() {
-  const layers = 13;
-  return Array.from({ length: layers * 2 }, (_, i) => {
-    const side = i < layers ? 1 : -1;
-    const h = (i % layers) / (layers - 1);
-    const radius = .713 * Math.sqrt(1 - (.12 + .863 * h) ** 2);
-    return blade(13, 96, (u, v, flex) => {
-      const r = radius * sin(u);
-      const shift = side * (.052 + .14 * flex) * cos(PI * h);
-      const z = side * (.207 + .553 * h + .052 * flex) - .018 * cos(u);
-      return [r * cos(v) + shift, r * sin(v), z + r * cos(v) * side * .11 * flex * h];
-    });
-  });
+// Let the three crossings open into a triangular fan before threading the mark.
+function unfurl(i: number, u: number, v: number): Vector {
+  const q = i / (MARK.angles.length - 1) - 1;
+  const r = .607 + .176 * cos(3 * u) + .058 * cos(v);
+  return polar(u + q * .46, r, .31 * q + .232 * sin(3 * u + .89 * q) + .023 * sin(v));
 }
 
-// Two rails carry a train of lenticular moons. Parameterise their centres
-// by cumulative diameter, keeping the gap as their sizes fall away.
+// The far side of the disk turns up towards the viewer. The near side
+// dives almost edge-on, so one continuous surface draws two horizons.
 function meridian() {
-  const rails = [-1, 1].map(side => loop(240, 10, (a, v, flex) =>
-    polar(a, .735 + side * .047 + .005 * cos(v), .073 * sin(2 * a + flex) + .005 * sin(v))));
-  let angle = .16;
-  const moons = Array.from({ length: 60 }, (_, i) => {
+  const count = 24;
+  const rails = Array.from({ length: count }, (_, i) => {
+    const q = i / (count - 1);
+    const fine = i % 4 === 3;
+    return loop(168, 10, (a, v, flex) => {
+      const r = .404 + .486 * q + (fine ? .004 : .013) * cos(v);
+      const back = .5 + .5 * sin(a);
+      const bend = -1.42 + 1.36 * back ** 2 * (1 - .63 * q) + .142 * cos(2 * a + flex * 3);
+      const z = .083 * sin(2 * a + 5 * q + flex * 2) + (fine ? .003 : .017) * sin(v);
+      const y = r * sin(a);
+      return [r * cos(a), y * cos(bend) - z * sin(bend), y * sin(bend) + z * cos(bend)];
+    });
+  });
+  const drops = Array.from({ length: 60 }, (_, i) => {
     const q = i / 59;
-    const w = .012 + .057 * (1 - q) ** 2;
-    const h = .018 + .156 * (1 - q) ** 1.6;
-    const a = angle + w / .735;
-    angle += (2 * w + .013) / .735;
-    return blade(11, 24, (u, v, flex) => {
-      const twist = 2 * a + flex * 1.56;
-      const x = h * sin(u) * cos(v);
-      const z = (.038 + .041 * (1 - q)) * sin(u) * sin(v);
-      const r = .735 + x * cos(twist) - z * sin(twist);
-      const y = .073 * sin(2 * a + flex) + x * sin(twist) + z * cos(twist);
-      return polar(a + w * cos(u) / .735, r, y);
+    const a = i * 2.4;
+    return blade(8, 12, (u, v, flex) => {
+      const r = .381 + .525 * q;
+      const back = .5 + .5 * sin(a);
+      const bend = -1.42 + 1.36 * back ** 2 * (1 - .63 * q) + .142 * cos(2 * a + flex * 3);
+      const z = .129 * sin(2 * a + 5 * q + flex * 2) + .08;
+      const y = r * sin(a);
+      const radius = .008 + .022 * sin(11 * i) ** 6;
+      return [r * cos(a) + radius * sin(u) * cos(v), y * cos(bend) - z * sin(bend)
+        + radius * sin(u) * sin(v), y * sin(bend) + z * cos(bend) - radius * cos(u)];
     });
   });
-  return [...rails, ...moons];
+  return [...rails, ...drops];
 }
 
+// The outer petals roll back first, leaving room for the second
+// whorl. Each filament ends in a bulb just above its petal.
 function petals() {
-  const count = 17;
-  return Array.from({ length: count }, (_, i) => {
+  const count = 13;
+  const petals = Array.from({ length: count }, (_, i) => {
     const a = i * turn / count;
-    const reach = .576 + .052 * sin(5 * a) + .035 * cos(3 * a);
-    return blade(43, 36, (u, v, flex) => {
+    const tall = .084 * cos(5 * a);
+    return blade(55, 36, (u, v, flex) => {
       const t = .5 - .5 * cos(u);
-      const bow = sin(u) ** 1.47;
-      const w = cos(v) * bow;
-      const r = .138 + .106 * flex + (reach + .069 * flex) * t + .017 * sin(v) * bow;
-      const phi = a + t * (1.11 - .39 * flex) + w * (.266 + .121 * t);
-      const crease = .088 * Math.abs(w) + .012 * sin(13 * w + t * 5) * bow;
-      const z = (.284 - .112 * flex) * sin(u) + (.17 - .38 * flex) * t
-        + .129 * t * sin(3 * a + t) + .142 * w + .032 * sin(v) * bow + crease;
-      return polar(phi, r, z);
+      const w = cos(v) * sin(u) ** 1.57;
+      const crease = .128 * w * w + .008 * cos(13 * w + 3 * t) * sin(u);
+      const r0 = .149 + .414 * sin(3.06 * t) + .164 * t;
+      const r1 = .293 + (.473 + tall * .53) * sin(1.84 * t) + .024 * t;
+      const z0 = -.54 + (1.164 + tall) * t;
+      const z1 = -.236 + .413 * sin(3.54 * t) + (.186 + tall) * t;
+      const twist = (1.51 - .76 * flex) * t + w * (.292 + .077 * t);
+      const lean = (.89 + .96 * t) * (1 - flex) + flex * (1.01 - 2.56 * t);
+      const sheet = sin(v) * sin(u) * .039 + crease + w * .146;
+      return polar(a + twist, r0 + (r1 - r0) * flex - sheet * sin(lean),
+        z0 + (z1 - z0) * flex + sheet * cos(lean));
     });
   });
+  const filaments = Array.from({ length: count }, (_, i) => {
+    const a = i * turn / count;
+    return blade(38, 12, (u, v, flex) => {
+      const t = .5 - .5 * cos(u);
+      const radius = .008 * sin(u) + .107 * sin(u) * Math.exp(-((t - .963) ** 2) * 1460);
+      const r = .167 + .12 * flex + t * (.055 + .237 * flex) + .064 * sin(u);
+      const z = -.287 + t * (1.032 - .417 * flex + .071 * sin(4 * a));
+      return polar(a + .856 * t + radius * sin(v) / r, r + radius * cos(v), z);
+    });
+  });
+  return [...petals, ...filaments];
 }
 
-// Flute the radial canals around the outside of the bell. Both
-// poses lift the crown as the trailing ends sweep in and out.
+// A logarithmic coil made of individually bowed chambers, narrowing
+// towards the luminous centre. The arms leave at the last chamber.
 function mantle() {
-  const count = 32;
-  return Array.from({ length: count }, (_, i) => {
-    const a = i * turn / count;
-    const fin = i % 4 === 0;
-    return blade(65, 12, (u, v, flex) => {
-      const t = u / PI;
-      const bow = sin(u);
-      const flare = (.31 + .094 * sin(a * 4)) * t ** 5;
-      const r = .062 + (.542 + .139 * flex) * sin(t * 2.26) + flare
-        - .046 * sin(v) * bow + .052 * sin(9 * t + 4 * a) * t;
-      const y = (.792 - .118 * flex) * cos(t * 1.82)
-        - (.24 + .194 * sin(a * 4 + .93) - .158 * flex) * t ** 3;
-      const phi = a + .77 * bow + .59 * t * flex + (.077 + (fin ? .039 : 0)) * cos(v) * bow;
-      return [r * cos(phi), y, r * sin(phi)];
+  const count = 64;
+  const chambers = Array.from({ length: count }, (_, i) => {
+    const q = i / (count - 1);
+    const a = PI + .27 + 8.86 * (q - 1);
+    const centre = .081 * Math.exp(1.94 * q);
+    return blade(10, 48, (u, v, flex) => {
+      const flute = 1 + .057 * cos(13 * v + a * 2);
+      const width = (.031 + .273 * q ** 2) * sin(u) * flute;
+      const r = centre + width * cos(v);
+      const bend = .18 * sin(4 * a + flex * 3);
+      const lateral = (.009 + .019 * q) * cos(u) + width * (.38 + bend) * cos(v) + .106 * sin(u) ** 2 * q;
+      const z = width * sin(v) + .087 * cos(a * 2 + flex);
+      return [r * cos(a) - lateral * sin(a) + .073, r * sin(a) + lateral * cos(a) + .093, z];
     });
   });
+  const arms = Array.from({ length: 19 }, (_, i) => {
+    const a = turn * i / 19;
+    return blade(94, 10, (u, v, flex) => {
+      const t = u / PI;
+      const wave = 6 * t + 2.7 * flex + a;
+      const w = (.013 + .034 * sin(2 * a) ** 6) * sin(u) * (1 + .18 * sin(t * 27 + a));
+      const x = -.48 + .137 * cos(a) + t * (.918 - .42 * cos(2 * a)) + .131 * sin(wave);
+      const y = -.159 - (.426 + .258 * sin(a) ** 2) * sin(1.92 * t) + .116 * cos(wave);
+      const z = .17 * sin(a + 3 * t) + .24 * t * cos(wave);
+      return [x + w * cos(v), y + w * cos(v) * t, z + w * sin(v)];
+    });
+  });
+  return [...chambers, ...arms];
 }
 
-// Each wing is a fan of tapered strands. Sweep from the keel outwards,
-// using a different phase along the trailing edge so the tips curl over.
+// Two counter-wound sets of filaments carry a wave from pole to pole.
+// The thinner inner winding runs backwards underneath the outer ribs.
 function veil() {
-  const count = 23;
-  return Array.from({ length: 2 * count }, (_, i) => {
-    const side = i < count ? 1 : -1;
-    const q = (i % count) / (count - 1);
-    return blade(99, 12, (u, v, flex) => {
-      const t = .5 - .5 * cos(u);
-      const a = 5.2 * t - flex * 1.78 + q * 1.48;
-      const bow = sin(u);
-      const tip = .28 + .66 * sin(q * 1.76);
-      const edge = .752 * cos(PI * (q - 1)) + .074 * side;
-      const x = t * tip + .084 * sin(a) * bow;
-      const y = (.19 - .36 * q) * (1 - t) + edge * t
-        + .296 * sin(a) * bow + .038 * cos(v) * bow;
-      const z = .31 * cos(a) + .29 * q - .161 + side * .011 * sin(v) * bow;
-      return [side * x, y, z * (.49 + .51 * t) + side * t * .09];
+  const count = 32;
+  return Array.from({ length: count + 12 }, (_, i) => {
+    const inner = i >= count;
+    const q = inner ? (i - count) / 12 : i / count;
+    return blade(136, 10, (u, v, flex) => {
+      const t = -cos(u);
+      const envelope = sin(u);
+      const a = turn * q + (inner ? -3.2 : 2.98) * t + .74 * flex;
+      const crest = 2 * a + t * 4.8 + flex;
+      const width = (inner ? .009 : .034) * cos(v);
+      const r = (inner ? .42 + .081 * sin(crest) : .59 + .192 * cos(crest)) + width;
+      const tangent = (inner ? .008 : .019) * sin(v);
+      const y = t * .807 + envelope * .159 * sin(3 * a + t * 4.3 + .8 * flex);
+      return [envelope * (r * cos(a) + tangent * sin(a)), y,
+        envelope * (r * sin(a) - tangent * cos(a))];
     });
   });
 }
 
 export function sweep(form: Form) {
   switch (form) {
-    case 'fold': return combine(shell(), signature);
-    case 'solar': return combine(splitSun());
+    case 'fold': return combine(shell(), signature, unfurl);
     case 'orbit': return combine(meridian());
     case 'bloom': return combine(petals());
     case 'mantle': return combine(mantle());
