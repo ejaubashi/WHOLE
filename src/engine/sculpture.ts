@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { normalView, positionView, vec4 } from 'three/tsl';
+import { PIN_STEP, WAVE_LIFE, pinPulse, pinSites, pinTip } from '@/core/pins';
 import { CENTRE_Y } from '@/core/film';
 import { sweep, type Form } from '@/core/sculpture';
 import type { framing, StudioMotion } from '@/core/studio';
@@ -25,7 +26,7 @@ export function ribbonGeometry(form: Form) {
 
 type Frame = ReturnType<typeof framing>;
 
-export function createSculpture() {
+export function createSculpture(waves: { value: THREE.Vector3 }[]) {
   const scene = new THREE.Scene();
   const camera = new THREE.OrthographicCamera();
   camera.position.z = 6;
@@ -36,14 +37,48 @@ export function createSculpture() {
   const shapes = new Map<Form, THREE.BufferGeometry>();
   const root = new THREE.Group();
   scene.add(root);
-  let current: Form | undefined;
+  const sites = pinSites();
+  const radius = PIN_STEP * .45;
+  const shaft = .45;
+  const pin = new THREE.CapsuleGeometry(radius, shaft, 4, 12).rotateX(Math.PI / 2);
+  const field = new THREE.InstancedMesh(pin, material, sites.length);
+  field.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  field.frustumCulled = false;
+  const matrix = new THREE.Matrix4();
+  const point = new THREE.Vector3();
+
+  function ripple(t: number) {
+    // Project the unperturbed tips into the tap plane. Their displacement
+    // must not change the arrival time of a second wave.
+    root.updateMatrix();
+    for (let i = 0; i < sites.length; i++) {
+      const { x, y } = sites[i]!;
+      let top = pinTip(x, y, t);
+      point.set(x, y, top).applyMatrix4(root.matrix);
+      for (const { value: wave } of waves) {
+        if (wave.z >= 0 && wave.z < WAVE_LIFE) {
+          top += pinPulse(Math.hypot(point.x - wave.x, point.y - wave.y), wave.z);
+        }
+      }
+      const base = -.47 + .081 * Math.sin(x * 4 + y * 3 + t);
+      const length = Math.max(.095, top - base);
+      field.setMatrixAt(i, matrix.makeScale(1, 1, length / (shaft + 2 * radius)).setPosition(x, y, base + length / 2));
+    }
+    field.instanceMatrix.needsUpdate = true;
+  }
+
+  let current: Form | 'wave' | undefined;
   const meshes: THREE.Mesh[] = [];
 
-  function selectForm(form: Form, count: number) {
+  function selectForm(form: Form | 'wave', count: number) {
     if (form === current) return;
     current = form;
     root.clear();
     meshes.length = 0;
+    if (form === 'wave') {
+      root.add(field);
+      return;
+    }
     let geometry = shapes.get(form);
     if (!geometry) {
       geometry = ribbonGeometry(form);
@@ -77,7 +112,7 @@ export function createSculpture() {
     const scale = size * Math.min(1, frame.spanX / 2.45);
     root.position.set(x, y, 0);
     root.scale.set(scale * (1 + squash), scale * (1 - squash), scale);
-    root.rotation.set(pitch, lean, 0);
+    root.rotation.set(pitch, lean, 0, 'XYZ');
     switch (study.word) {
       case 'Whole': {
         selectForm('fold', 1);
@@ -94,37 +129,32 @@ export function createSculpture() {
       }
       case 'Light':
         selectForm('solar', 1);
-        root.rotation.set(0.362 + pitch, 0.23 + lean + motion.sunOffset * 0.52, t * 0.11);
-        meshes[0]!.morphTargetInfluences![0] = flex;
+        root.rotation.set(-1.473 + pitch + .089 * Math.sin(t * .68), lean,
+          .38 + motion.sunOffset * .91 + .14 * Math.sin(t * .39), 'ZXY');
+        meshes[0]!.morphTargetInfluences![0] = flex * .62 + .38 * Math.abs(motion.sunOffset);
         break;
       case 'Touch':
-        selectForm('wave', 3);
-        root.rotation.set(1.14 + pitch, lean + .035, .12);
-        meshes.forEach((mesh, i) => {
-          const age = (shot ? shot.local % 2 - 1 : t - motion.waves[0]!.start) - i * .12;
-          const ring = age >= 0 ? Math.sin(age * 8) * Math.exp(-age * 2.6) : 0;
-          mesh.rotation.set(.03 * Math.sin(t + i), .035 * i, t * .234 + i * .23);
-          mesh.position.z = .301 + (1 - i) * .096 + ring * .185;
-          mesh.scale.setScalar(.62 + .346 * i + pulse * .043 + ring * .088);
-          mesh.morphTargetInfluences![0] = .5 + .5 * Math.sin(t * 1.24 - i * .87);
-        });
+        selectForm('wave', 1);
+        root.rotation.set(-1.188 + pitch * .54, lean + .035, .39 + .13 * Math.sin(t * .54));
+        ripple(t);
         break;
       case 'Orbit':
-        selectForm('orbit', 3);
+        selectForm('orbit', 2);
         root.rotation.z = tilt - .17;
         meshes.forEach((mesh, i) => {
-          mesh.rotation.set(.68 + i * .19, .74 * Math.cos(t * .41 + i * 2.1), 2.4 * i + t * (.21 + i * .042));
-          mesh.scale.setScalar(0.88 + .175 * i);
+          mesh.rotation.set((i ? -.88 : .7) + .149 * Math.sin(t * .59),
+            .42 * Math.cos(t * .41 + i * 2.1), i * 2.89 + t * (i ? -.33 : .29));
+          mesh.scale.setScalar(i ? .91 : 1.135);
           mesh.morphTargetInfluences![0] = flex;
         });
         break;
       case 'Bloom':
         selectForm('bloom', 2);
-        root.rotation.set(.19 + pitch, lean - .24, 0);
+        root.rotation.set(.38 + pitch - pulse * .21, lean - .39 + pulse * .23, 0);
         meshes.forEach((mesh, i) => {
           mesh.rotation.z = t * (i ? -0.11 : 0.12) + i * 0.4;
-          mesh.scale.setScalar(i ? .646 : 1.043);
-          mesh.position.z = i * 0.21;
+          mesh.scale.setScalar(i ? .594 : 1.046);
+          mesh.position.z = (i - .56) * .251;
           mesh.morphTargetInfluences![0] = shot?.bloom ?? pulse;
         });
         break;
@@ -141,6 +171,8 @@ export function createSculpture() {
       renderer.autoClear = clear;
     },
     dispose() {
+      field.dispose();
+      pin.dispose();
       shapes.forEach(geometry => geometry.dispose());
       material.dispose();
     },

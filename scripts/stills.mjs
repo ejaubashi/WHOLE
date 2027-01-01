@@ -48,8 +48,6 @@ try {
       await page.waitForFunction(() => window.still);
       if (!previewsOnly) await toWebp(name + (portrait ? '-portrait' : ''), await page.evaluate(() => window.still));
       if (!portrait) {
-        await page.getByRole('button', { name: /Change text/ }).click();
-        await page.getByRole('button', { name: 'Hide lettering' }).click();
         await page.waitForFunction(() => window.preview);
         await toWebp('scenes/' + name, await page.evaluate(() => window.preview));
       }

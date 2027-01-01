@@ -302,6 +302,7 @@ export async function createEngine(init: EngineInit): Promise<Engine> {
     if (deepQuad && (underwater || split)) {
       renderer.autoClear = !split;
       deepQuad.render(renderer);
+      abyss?.paint(renderer);
       renderer.autoClear = true;
     }
     first = false;
@@ -429,6 +430,7 @@ export async function createEngine(init: EngineInit): Promise<Engine> {
       void renderer.setAnimationLoop(null);
       renderer.onDeviceLost = () => {};
       aurora?.dispose();
+      abyss?.dispose();
       lens?.dispose();
       lightning?.dispose();
       materials.forEach(material => material.dispose());

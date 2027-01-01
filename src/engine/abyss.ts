@@ -1,10 +1,11 @@
 import * as THREE from 'three/webgpu';
 import {
-  Fn, cos, dot, exp, float, floor, fract, length, max, mix, sin, smoothstep,
+  Fn, cos, dot, exp, float, floor, fract, length, max, mix, normalView, positionView, pow, sin, smoothstep,
   texture, uniform, uv, vec2, vec3, vec4,
 } from 'three/tsl';
 import { CENTRE_Y } from '@/core/film';
 import { framing, pourAt, type StudioMotion } from '@/core/studio';
+import { ribbonGeometry } from './sculpture';
 import { jelly } from './jelly';
 import { lightLeak } from './studioLight';
 import type { View } from './view';
@@ -29,6 +30,29 @@ export function createAbyss(view: View, lettering: THREE.Texture, noise: THREE.T
   const line = uniform(-1);
   const passage = uniform(0);
   const noiseAt = (coord: V2) => texture(noise, coord).rg.sub(0.5);
+
+  // Light from the outer canals adds to the transparent bell. Depth
+  // attenuates the far side and a pulse travels from crown to free tips.
+  const scene = new THREE.Scene();
+  const camera = new THREE.OrthographicCamera();
+  camera.position.z = 6;
+  const geometry = ribbonGeometry('mantle');
+  const material = new THREE.NodeMaterial();
+  const depth = positionView.z.add(6);
+  const height = positionView.y.sub(shift.y.mul(zoom));
+  const pulse = sin(t.mul(2.16));
+  const comb = cos(height.mul(47).add(depth.mul(16)).add(t.mul(6.48)));
+  const flare = pow(normalView.z.clamp(0, 1).oneMinus(), 2.21).add(.121);
+  const tint = mix(vec3(1, .426, .105), vec3(.075, .913, 1), smoothstep(-.21, .317, height.sub(depth.mul(.12))));
+  const crest = glow(height.mul(4.5).sub(pulse.mul(1.7))).mul(.46);
+  const light = flare.add(smoothstep(.88, 1, comb).mul(.83)).mul(crest.add(.83).add(power.mul(.41)))
+    .mul(smoothstep(-.74, .52, depth).mul(.86).add(.27)).mul(ascent.oneMinus()).mul(reveal);
+  material.fragmentNode = vec4(tint.mul(light).mul(smoothstep(.03, .41, height.abs()).mul(.47).add(.62)), 1);
+  material.transparent = true;
+  material.blending = THREE.AdditiveBlending;
+  material.depthTest = material.depthWrite = false;
+  const mantle = new THREE.Mesh(geometry, material);
+  scene.add(mantle);
 
   // Sample the surface along each light ray. A changing slope gives the
   // shafts a common source even as the sun moves across the surface.
@@ -110,6 +134,29 @@ export function createAbyss(view: View, lettering: THREE.Texture, noise: THREE.T
       (shot?.pan ?? motion.shiftX + motion.lookX * 0.06) + Math.sin(seconds * 0.53) * 0.038,
       (shot ? 0 : motion.shiftY - motion.lookY * 0.04) + Math.sin(seconds * 2.16 - 0.8) * 0.042,
     );
+    camera.left = -spanX / 2;
+    camera.right = spanX / 2;
+    camera.top = CENTRE_Y * spanY;
+    camera.bottom = camera.top - spanY;
+    camera.updateProjectionMatrix();
+    mantle.position.set(shift.value.x, shift.value.y - ascent.value * spanY * .73 - .064 * reveal.value, 0)
+      .multiplyScalar(zoom.value);
+    mantle.scale.setScalar(reveal.value * zoom.value);
+    mantle.morphTargetInfluences![0] = .5 + .5 * Math.sin(seconds * 2.16);
+    mantle.rotation.set(.103 + .074 * Math.sin(seconds * 1.08), seconds * .28, -flow.value * .215, 'ZXY');
   }
-  return { fragment, update };
+  return {
+    fragment, update,
+    paint(renderer: THREE.WebGPURenderer) {
+      if (reveal.value < .001 || ascent.value >= 1) return;
+      const clear = renderer.autoClear;
+      renderer.autoClear = false;
+      renderer.render(scene, camera);
+      renderer.autoClear = clear;
+    },
+    dispose() {
+      geometry.dispose();
+      material.dispose();
+    },
+  };
 }

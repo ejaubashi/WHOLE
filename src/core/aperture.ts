@@ -1,4 +1,4 @@
-import { FOLD_RINGS, FOLD_SIDES, sweep } from './sculpture';
+import { FOLD_RINGS, FOLD_SIDES, originalFold } from './sculpture';
 import { MARK } from './mark';
 
 export type Point = [number, number];
@@ -7,10 +7,10 @@ export interface Openings {
   guide: Point[][][];
 }
 
-// Precompute the opening of the gallery's actual mesh at static export time.
+// Precompute the opening of the original Whole mesh at static export time.
 // The browser interpolates between the resulting radial profiles.
 export function sampleOpenings(): Openings {
-  const { rest, flexed, held, indices } = sweep('fold');
+  const { rest, flexed, held, indices } = originalFold();
   if (!held) throw Error('Missing aligned pose');
   const { sin, cos, PI, atan2, ceil, floor, min, max } = Math;
   const samples = 144, steps = 48, turn = 2 * PI;

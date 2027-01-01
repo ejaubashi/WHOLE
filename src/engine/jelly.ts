@@ -6,8 +6,8 @@ import {
 type F = THREE.Node<'float'>;
 type V2 = THREE.Node<'vec2'>;
 const glow = (x: F) => exp(x.mul(x).negate());
-const cyan = vec3(0.08, 0.71, 0.98);
-const lilac = vec3(0.75, 0.54, 1);
+const cyan = vec3(.132, .507, 1);
+const lilac = vec3(.907, .387, 1);
 
 // Project both rims of a pulsing bell. The radial canals follow the
 // longitude of the shell, so they bunch up at its silhouette.
@@ -35,7 +35,7 @@ export function jelly(p: V2, t: F, flow: F, sun: F, power: F) {
   const flesh = mix(cyan, lilac, glow(q.y.add(0.09).mul(3)).mul(0.84));
   const gleam = glow(q.x.sub(sun).mul(3.2)).mul(glow(q.y.sub(0.81).mul(13))).mul(0.44);
   const emission = flesh.mul(membrane.add(rim).add(lace).add(gleam).add(0.09)).mul(cover)
-    .add(lilac.mul(glow(q.x.mul(2.5))).mul(glow(q.y.mul(4.5))).mul(power.add(0.8))).toVar();
+    .add(lilac.mul(glow(q.x.mul(2.5))).mul(glow(q.y.mul(4.5))).mul(power.mul(.65).add(.69))).toVar();
 
   // The smaller bell inside the transparent mantle pulses just behind it.
   const inside = length(vec2(q.x.mul(1.34), q.y.add(.07).mul(1.58).add(pulse.mul(.08))));
@@ -76,7 +76,7 @@ export function jelly(p: V2, t: F, flow: F, sun: F, power: F) {
       strands.addAssign((arm ? lilac : cyan).mul(line.mul(brightness).add(glow(delta.mul(18)).mul(0.087)))
         .mul(smoothstep(end * 0.47, end, depth).oneMinus()));
     }
-    emission.addAssign(strands.mul(0.78).mul(smoothstep(0, 0.06, depth)));
+    emission.addAssign(strands.mul(1.13).mul(smoothstep(0, 0.06, depth)));
   });
-  return { emission: emission.mul(power.mul(0.53).add(1.15)), cover, lens };
+  return { emission: emission.mul(power.mul(.39).add(.86)), cover, lens };
 }

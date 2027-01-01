@@ -20,7 +20,7 @@ const subscribeFullscreen = (callback: () => void) => {
 export function Studio({ children }: { children: ReactNode }) {
   const study = studyAt(usePathname());
   const [words, setWords] = useState<Record<string, string>>({});
-  const [lettering, setLettering] = useState(true);
+  const [lettering, setLettering] = useState(false);
   const [frozen, setFrozen] = useState(false);
   const [angle, setAngle] = useState(SUN_START);
   const [replay, setReplay] = useState(0);

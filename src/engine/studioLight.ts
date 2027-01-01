@@ -4,6 +4,7 @@ import {
   screenCoordinate, sin, smoothstep, uniform, uv, vec2, vec3,
 } from 'three/tsl';
 import { CENTRE_Y } from '@/core/film';
+import { WAVE_LIFE, WAVE_SPEED } from '@/core/pins';
 import type { framing, StudioMotion } from '@/core/studio';
 import { createWeather } from './weather';
 import type { View } from './view';
@@ -73,10 +74,10 @@ export function createStudioLight(view: View, lightning: THREE.Texture) {
     const above = plane(screen);
     const ripple = vec2(0).toVar();
     for (const wave of waves) {
-      If(wave.z.greaterThanEqual(0).and(wave.z.lessThan(3.2)), () => {
+      If(wave.z.greaterThanEqual(0).and(wave.z.lessThan(WAVE_LIFE)), () => {
         const delta = above.sub(wave.xy);
         const radial = length(delta);
-        const phase = radial.sub(wave.z.mul(1.05));
+        const phase = radial.sub(wave.z.mul(WAVE_SPEED));
         const envelope = glow(phase.mul(4.4)).mul(exp(wave.z.mul(-1.3)));
         ripple.addAssign(delta.div(radial.max(0.001)).mul(envelope).mul(sin(phase.mul(39))));
       });
@@ -190,5 +191,5 @@ export function createStudioLight(view: View, lightning: THREE.Texture) {
       else v.value.set(w.x, w.y, seconds - w.start);
     });
   }
-  return { span, plane, project, background, finish, update, night, pink, prism, solar, weather, noise, dispose: () => noise.dispose() };
+  return { span, waves, plane, project, background, finish, update, night, pink, prism, solar, weather, noise, dispose: () => noise.dispose() };
 }

@@ -2,17 +2,36 @@ import { describe, expect, it } from 'vitest';
 import { MARK } from './mark';
 import { sweep, type Form } from './sculpture';
 
-const forms: Form[] = ['fold', 'solar', 'wave', 'orbit', 'bloom', 'silk'];
+const forms: Form[] = ['fold', 'solar', 'orbit', 'bloom', 'mantle', 'silk'];
+
+// A closed mesh can still face inward, particularly on a mirrored wing.
+// Sum the signed volumes of the tetrahedra between each face and the origin.
+// combine() emits contiguous components and shares vertices within each one.
+function checkOutward(indices: Uint16Array, p: Float32Array) {
+  let end = -1, volume = 0;
+  for (let i = 0; i < indices.length; i += 3) {
+    const a = indices[i]! * 3, b = indices[i + 1]! * 3, c = indices[i + 2]! * 3;
+    if (i && Math.min(a, b, c) > end) {
+      expect(volume).toBeGreaterThan(0);
+      volume = 0;
+    }
+    end = Math.max(end, a, b, c);
+    volume += p[a]! * (p[b + 1]! * p[c + 2]! - p[b + 2]! * p[c + 1]!)
+      + p[a + 1]! * (p[b + 2]! * p[c]! - p[b]! * p[c + 2]!)
+      + p[a + 2]! * (p[b]! * p[c + 1]! - p[b + 1]! * p[c]!);
+  }
+  expect(volume).toBeGreaterThan(0);
+}
 
 describe('gallery forms', () => {
   it.each(forms)('closes every component of the %s mesh with consistent winding', form => {
-    const { indices, rest, flexed } = sweep(form);
+    const { indices, rest, flexed, held } = sweep(form);
     const count = rest.length / 3;
     expect(count).toBeLessThan(65536);
     expect(new Set(indices).size).toBe(count);
     // Each capped component has Euler characteristic two. The closed
-    // loops contribute zero, including the ring inside the solar array.
-    const capped = { fold: 0, solar: 108, orbit: 5, wave: 0, bloom: 11, silk: 0 };
+    // loops contribute zero, including both rails in Orbit.
+    const capped = { fold: 0, solar: 26, orbit: 60, bloom: 17, mantle: 32, silk: 46 };
     expect(count - indices.length / 6).toBe(2 * capped[form]);
     expect(flexed).toHaveLength(rest.length);
 
@@ -31,6 +50,9 @@ describe('gallery forms', () => {
       return a < count && a !== b && edges.has(b * count + a);
     });
     expect(paired).toBe(true);
+    checkOutward(indices, rest);
+    checkOutward(indices, flexed);
+    if (held) checkOutward(indices, held);
     expect(rest.every(v => Math.abs(v) < 1)).toBe(true);
     expect(flexed.every(v => Math.abs(v) < 1)).toBe(true);
     expect(flexed.some((v, i) => Math.abs(v - rest[i]!) > 0.01)).toBe(true);

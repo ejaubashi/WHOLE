@@ -8,22 +8,22 @@ Choose **Scenes** to enter any of the eight sculptures or **Menu → Full galler
 
 ## Sculptures
 
-Each piece has its own material and silhouette. A soft shadow and a narrow spectrum of refracted light follow the sculpture across the studio floor. The lettering passes between the folds of the glass as it turns.
+Each piece has its own material and silhouette. A soft shadow and a narrow spectrum of refracted light follow the sculpture across the studio floor. The gallery opens with the sculptures alone. Choose **Aa** to see lettering pass between the folds of glass. The film keeps its titles.
 
 | Scene | Route | Interaction |
 | --- | --- | --- |
-| Whole | `/gallery/` | Drag to turn the folded ribbons. Hold to align them with the seven ellipses of the WHOLE mark. |
-| Light | `/light/` | Move the light across 108 golden rays. |
-| Touch | `/touch/` | Tap to send a pulse through three layers of rippling glass. |
-| Orbit | `/orbit/` | Drag to tilt three beaded copper rings around an eclipse. |
-| Bloom | `/bloom/` | Hold to open two layers of fluted petals. |
-| Storm | `/storm/` | Tap to scatter two spirals of crystal with lightning or drag to turn the wind. |
-| Abyss | `/abyss/` | Drag to guide the current and hold to light up the jellyfish. |
-| Aurora | `/aurora/` | Drag to paint stars around a pleated veil of light. |
+| Whole | `/gallery/` | Drag to turn thirteen twisted panes of glass. Hold to align them with the seven ellipses of the WHOLE mark. |
+| Light | `/light/` | Drag to rotate two stacks of golden lenses around a luminous pearl. |
+| Touch | `/touch/` | Tap to send a wave through 265 glass pins beneath a floating drop. |
+| Orbit | `/orbit/` | Drag to tilt two trains of copper moons around an eclipse. |
+| Bloom | `/bloom/` | Hold to open two spirals of folded glass petals. |
+| Storm | `/storm/` | Tap to scatter 180 crystal prisms with lightning or drag to turn the wind. |
+| Abyss | `/abyss/` | Drag to guide the current and hold to light up the ribs of the jellyfish. |
+| Aurora | `/aurora/` | Drag to paint stars around a pair of pleated wings. |
 
 ## The Ninth
 
-[The Ninth](https://ejaubashi.github.io/WHOLE/the-ninth/) casts the opening of the first sculpture in glass. Choose **Make yours** and move inside the rings for four seconds, or press Enter and steer with the arrow keys. Pause for a moment to leave a straight stretch of glass.
+[The Ninth](https://ejaubashi.github.io/WHOLE/the-ninth/) casts the opening of the original Whole sculpture in glass. Choose **Make yours** and move inside the rings for four seconds, or press Enter and steer with the arrow keys. Pause for a moment to leave a straight stretch of glass.
 
 **In time** plays the 96 openings in order. **Across** slices the cast from front to back. **On paper** interlaces four frames of each film. Print at actual size on A4 paper and clear film. The printed mask is experimental and needs precise alignment.
 

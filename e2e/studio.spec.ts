@@ -212,6 +212,7 @@ test('the scene strip supports keyboard previews and keeps hidden custom letteri
   await expect(canvas).toHaveAttribute('data-study', 'Whole');
   const first = await canvas.elementHandle();
   const type = page.getByRole('button', { name: /Change text/ });
+  await expect(type).toHaveAttribute('data-lettering', 'off');
   await type.click();
   await page.getByRole('textbox').fill('Pearl');
   await page.getByRole('button', { name: 'Apply' }).click();

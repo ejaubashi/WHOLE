@@ -16,7 +16,7 @@ type V2 = THREE.Node<'vec2'>;
 const glow = (x: F) => exp(x.mul(x).negate());
 const centre = vec2(0.5, CENTRE_Y);
 const pearl = vec3(0.91, 1, 0.99);
-const mint = vec3(0.14, 1, 0.74);
+const mint = vec3(0.06, 1, 0.64);
 const lilac = vec3(0.86, 0.5, 1);
 
 export function createAurora(view: View, lettering: THREE.Texture, noise: THREE.Texture, surface: THREE.Texture) {
@@ -34,7 +34,7 @@ export function createAurora(view: View, lettering: THREE.Texture, noise: THREE.
   const sparks = createStarlight();
 
   // Signed depth relative to the lettering plane lets the title
-  // pass through the two loops of the ribbon.
+  // pass through the folds of the silk.
   const scene = new THREE.Scene();
   const camera = new THREE.OrthographicCamera();
   camera.position.z = 6;
@@ -73,8 +73,8 @@ export function createAurora(view: View, lettering: THREE.Texture, noise: THREE.
       const bend = n.xy.mul(n.z).mul(-0.065);
       const letters = vec3(inkAt(world.add(bend.mul(0.94))), inkAt(world.add(bend)), inkAt(world.add(bend.mul(1.06))));
       const sea = mix(vec3(0.018, 0.041, 0.115), bg, 0.42);
-      const glass = mix(sea, spectral, band.mul(.46).add(.204).add(g.a.mul(.154))).add(tint.mul(0.12))
-        .add(letters.mul(0.3)).add(pearl.mul(streak.mul(.44).add(pow(spec, 72).mul(2.1))))
+      const glass = mix(sea, spectral, band.mul(.6).add(.298).add(g.a.mul(.211))).add(tint.mul(0.12))
+        .add(letters.mul(0.3)).add(pearl.mul(streak.mul(.69).add(pow(spec, 72).mul(2.1))))
         .add(spectral.mul(pow(rim, 2)).mul(power.mul(.61).add(.57)));
       const facing = smoothstep(aa.negate(), aa, g.a);
       const woven = mix(glass, pearl, ink.mul(facing.mul(.73).oneMinus()));
@@ -111,7 +111,7 @@ export function createAurora(view: View, lettering: THREE.Texture, noise: THREE.
     ribbon.morphTargetInfluences![0] = 0.5 + 0.5 * Math.sin(seconds * 0.73);
     ribbon.rotation.set(
       Math.sin(seconds * 0.52) * 0.31 - y * 0.65 - lift.value * 1.7,
-      Math.sin(seconds * 0.38) * 0.32 + x * 1.14, .045 + 0.19 * Math.sin(seconds * 0.36) + lift.value * 2.4,
+      Math.sin(seconds * 0.38) * 0.32 + x * .91, -.065 + 0.109 * Math.sin(seconds * 0.36) + lift.value * 2.4,
     );
     ribbon.position.set(x * 0.185, y * 0.11 + Math.sin(seconds * 0.94) * 0.024, 0);
     ribbon.scale.setScalar(Math.max(0.001, size) * Math.min(1, 0.81 + 0.19 * width / height));
