@@ -8,6 +8,7 @@ import { framing, pourAt, type StudioMotion } from '@/core/studio';
 import { ribbonGeometry } from './sculpture';
 import { jelly } from './jelly';
 import { lightLeak } from './studioLight';
+import { dissolve } from './reflection';
 import type { View } from './view';
 
 type F = THREE.Node<'float'>;
@@ -46,7 +47,8 @@ export function createAbyss(view: View, lettering: THREE.Texture, noise: THREE.T
   const crest = glow(height.mul(4.5).sub(pulse.mul(1.7))).mul(.46);
   const light = flare.add(smoothstep(.9, 1, comb).mul(.67)).mul(crest.add(.52).add(power.mul(.29)).add(smoothstep(.22, .58, height.negate()).mul(.54)))
     .mul(smoothstep(-.36, .34, depth).mul(.89).add(.11)).mul(ascent.oneMinus()).mul(reveal);
-  material.fragmentNode = vec4(tint.mul(view.cutout ? light.add(.077) : light), 1);
+  const emission = tint.mul(view.cutout ? light.add(.077) : light);
+  material.fragmentNode = Fn(() => vec4(dissolve(positionView.xy, emission, view.dissolve, vec3(0)), 1))();
   material.transparent = true;
   material.blending = THREE.AdditiveBlending;
   material.depthTest = material.depthWrite = false;
@@ -98,8 +100,9 @@ export function createAbyss(view: View, lettering: THREE.Texture, noise: THREE.T
     const ripple = vec2(sin(world.y.mul(18).add(t)), cos(world.x.mul(12).sub(t))).mul(0.004);
     const refracted = world.add(ripple).add(creature.lens.mul(reveal));
     const ink = texture(lettering, refracted.div(vec2(word.x, word.y.negate())).add(0.5)).r.mul(opacity);
-    color.assign(mix(color.mul(creature.cover.mul(0.37).oneMinus()), pearl, ink.mul(creature.cover.mul(0.27).oneMinus())));
-    color.addAssign(creature.emission.div(creature.emission.mul(0.38).add(1)).mul(reveal).mul(ink.mul(0.76).oneMinus()));
+    const body = mix(color.mul(creature.cover.mul(0.37).oneMinus()), pearl, ink.mul(creature.cover.mul(0.27).oneMinus()))
+      .add(creature.emission.div(creature.emission.mul(0.38).add(1)).mul(reveal).mul(ink.mul(0.76).oneMinus()));
+    color.assign(mix(color, body, smoothstep(.16, .64, view.dissolve).oneMinus()));
 
     const particles = snow(plane, 23, focus).mul(0.58).add(snow(plane, 8, focus).mul(0.86));
     color.addAssign(pearl.mul(particles).mul(focus.mul(0.77).add(0.09)));
@@ -111,7 +114,7 @@ export function createAbyss(view: View, lettering: THREE.Texture, noise: THREE.T
     const mask = smoothstep(-0.021, 0.006, boundary);
     color.addAssign(pearl.mul(glow(boundary.mul(126)).add(glow(boundary.mul(17)).mul(0.47))).mul(foam.x.add(0.83)));
     color.mulAssign(dot(st.sub(0.5), st.sub(0.5)).mul(0.52).oneMinus());
-    return vec4(lightLeak(color, st.sub(0.5), aspect, passage), mask);
+    return vec4(lightLeak(color, st.sub(0.5), aspect, passage), mix(mask, creature.cover, view.matte));
   });
 
   function update(motion: StudioMotion, width: number, height: number, letterAspect: number) {
@@ -123,7 +126,7 @@ export function createAbyss(view: View, lettering: THREE.Texture, noise: THREE.T
     reveal.value = dive?.reveal ?? pourAt(seconds, spanY).size;
     ascent.value = rise?.lift ?? 0;
     line.value = rise?.boundary ?? dive?.boundary ?? -1;
-    opacity.value = motion.ink * (rise?.title ?? dive?.title ?? 1);
+    opacity.value = motion.word ? motion.ink * (rise?.title ?? dive?.title ?? 1) : 0;
     zoom.value = frame.cameraScale + motion.passage ** 2 * 4.8;
     passage.value = motion.passage;
     const angle = (shot?.azimuth ?? motion.settings.angle) * Math.PI / 180;

@@ -35,7 +35,7 @@ export function createSculpture(waves: { value: THREE.Vector3 }[]) {
   // Store signed distance from the lettering plane with a positive bias.
   // Alpha zero remains available for empty pixels and the analytic pass.
   material.fragmentNode = vec4(normalView, positionView.z.add(8));
-  const shapes = new Map<Form, THREE.BufferGeometry>();
+  const shapes = new Map<Form, THREE.Mesh[]>();
   const root = new THREE.Group();
   scene.add(root);
   const pane = new THREE.SphereGeometry(1, 52, 18);
@@ -84,27 +84,26 @@ export function createSculpture(waves: { value: THREE.Vector3 }[]) {
 
   type Shape = Form | 'wave' | 'solar';
   let current: Shape | undefined;
-  const meshes: THREE.Mesh[] = [];
+  let meshes: THREE.Mesh[] = [];
 
   function selectForm(form: Shape, count = 1) {
     if (form === current) return;
     current = form;
     root.clear();
-    meshes.length = 0;
     if (form === 'wave' || form === 'solar') {
       root.add(form === 'wave' ? field : sun);
       return;
     }
-    let geometry = shapes.get(form);
-    if (!geometry) {
-      geometry = ribbonGeometry(form);
-      shapes.set(form, geometry);
+    // A lift alternates two forms on every frame. Keep the morph weights
+    // and mesh objects with each geometry instead of rebuilding them.
+    let set = shapes.get(form);
+    if (!set) {
+      const geometry = ribbonGeometry(form);
+      set = Array.from({ length: count }, () => new THREE.Mesh(geometry, material));
+      shapes.set(form, set);
     }
-    for (let i = 0; i < count; i++) {
-      const mesh = new THREE.Mesh(geometry, material);
-      meshes.push(mesh);
-      root.add(mesh);
-    }
+    meshes = set;
+    root.add(...meshes);
   }
 
   function update(motion: StudioMotion, frame: Frame, x: number, y: number, size: number, squash: number) {
@@ -191,7 +190,7 @@ export function createSculpture(waves: { value: THREE.Vector3 }[]) {
       sun.dispose();
       pane.dispose();
       drop.dispose();
-      shapes.forEach(geometry => geometry.dispose());
+      shapes.forEach(set => set[0]!.geometry.dispose());
       material.dispose();
     },
   };

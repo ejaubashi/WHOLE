@@ -25,12 +25,26 @@ export interface StudioSettings {
   cue?: { from: number } | null;
 }
 
+export function poolGeometry(width: number, height: number) {
+  const portrait = 1 - smooth(.48, .75, width / height);
+  return { floor: .972 + .112 * portrait, compression: .258 + .094 * portrait };
+}
+
 // The same units are used for the orthographic lens and pointer hit testing.
 export function framing(width: number, height: number, zoom?: number) {
   // Leave room for the mast on shallow screens. Film shots have no mast.
   const header = Math.min(height * .19, 52 + height * .048);
   const clearance = (height * CENTRE_Y - header) / .95;
-  const scale = Math.min(width * .465, height * .355, zoom === undefined ? clearance : Infinity);
+  // Reserve the floor down to the near rim. On narrow screens the tools
+  // sit above the miniatures, directly below the reflection.
+  const stacked = width <= 820 && (width <= height || height > 590);
+  const footer = stacked ? (width <= 580 ? 141 : 165) : (width > 1040 ? 112 : 90);
+  const floorRoom = height * (1 - CENTRE_Y) - Math.min(height * .26, footer);
+  const { floor, compression } = poolGeometry(width, height);
+  const floorLimit = floorRoom / (floor + compression);
+  const scale = zoom === undefined
+    ? Math.min(width * .465, height * .34, clearance, floorLimit)
+    : Math.min(width * .465, height * .355);
   // Pull the camera back on narrow screens to keep the gesture in frame.
   const cameraScale = 1 + ((zoom ?? 1) - 1) * Math.min(1, width / height);
   return {
@@ -134,7 +148,7 @@ export class StudioMotion {
   }
 
   configure(next: StudioSettings) {
-    const seeking = next.cue !== this.settings.cue;
+    const seeking = (next.cue ?? null) !== (this.settings.cue ?? null);
     const restart = this.settings.replay !== next.replay;
     if (seeking || restart) {
       this.seconds = next.cue?.from ?? (restart ? 0 : POUR_SECONDS);

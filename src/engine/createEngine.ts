@@ -6,9 +6,11 @@ import type { EngineInfo, EngineOptions, EngineStats, PointerSample } from '@/co
 import { pickTier, type BackendKind } from '@/core/quality';
 import { TARGET_MS, framePlan, refreshIntervalMs } from '@/core/refresh';
 import { CENTRE_Y } from '@/core/film';
-import { framing, StudioMotion, type StudioSettings } from '@/core/studio';
+import { Reflection } from '@/core/reflection';
+import { framing, type StudioMotion, type StudioSettings } from '@/core/studio';
 import { createAurora } from './aurora';
 import { createAbyss } from './abyss';
+import { createReflection } from './reflection';
 import { createLens } from './lens';
 import { createComposite } from './composite';
 import { createFluid } from './fluid';
@@ -34,6 +36,7 @@ export interface EngineInit {
 
 export interface Engine {
   readonly info: EngineInfo;
+  readonly lift: Pick<Reflection, 'begin' | 'pull' | 'release' | 'cancel' | 'available' | 'phase'> | null;
   resize(width: number, height: number, dpr: number): void;
   pointer(sample: PointerSample): void;
   look(x: number, y: number): void;
@@ -127,7 +130,8 @@ export async function createEngine(init: EngineInit): Promise<Engine> {
   });
 
   const fluid = backend === 'webgpu' ? createFluid(view, tier) : null;
-  const motion = studio ? studio.cutout ?? new StudioMotion(studio.settings) : null;
+  const reflection = studio && !studio.cutout ? new Reflection(studio.settings) : null;
+  let motion = studio?.cutout ?? reflection?.current ?? null;
   const lettering = studio ? new THREE.CanvasTexture(studio.lettering.canvas) : null;
   if (lettering) lettering.flipY = false;
   let drawnWord: string | null = null;
@@ -154,6 +158,9 @@ export async function createEngine(init: EngineInit): Promise<Engine> {
   const deepQuad = abyss && quad(abyss.fragment(), true);
   const aurora = lens && lettering ? createAurora(view, lettering, lens.noise, surface.texture) : null;
   const polarQuad = aurora && quad(aurora.fragment());
+  const mirror = reflection && createReflection(view);
+  const mirrorQuad = mirror && quad(mirror.fragment(), true);
+  const deepMatte = mirror && abyss && quad(abyss.fragment());
   const prepared = new Set<THREE.QuadMesh>();
   let compiling = false;
 
@@ -205,6 +212,43 @@ export async function createEngine(init: EngineInit): Promise<Engine> {
   let disposed = false;
   let tick = 0;
 
+  function drawSurface(pose: StudioMotion | null, polar: boolean, output: THREE.RenderTarget | null) {
+    renderer.setRenderTarget(surface);
+    if (polar && aurora && polarQuad) {
+      aurora.render(renderer);
+      renderer.setRenderTarget(output);
+      polarQuad.render(renderer);
+      if (!output) aurora.paint(renderer);
+    } else {
+      surfaceQuad.render(renderer);
+      lens?.sculpture.render(renderer);
+      if (pose?.study.word === 'Storm' && (!pose.dive || pose.dive.fragments > 0)) lens?.shards.render(renderer);
+      renderer.setRenderTarget(output);
+      compositeQuad.render(renderer);
+    }
+  }
+
+  function captureNext(sequence: Reflection) {
+    if (!mirror || !lens || !abyss || !aurora || !deepMatte) return;
+    if (!mirror.update(sequence, cssWidth, cssHeight, surface)) return;
+    const pose = sequence.next;
+    view.time.value = pose.seconds;
+    view.matte.value = 1;
+    view.dissolve.value = 0;
+    if (pose.study.word === 'Abyss') {
+      abyss.update(pose, cssWidth, cssHeight, 1);
+      renderer.setRenderTarget(mirror.target);
+      deepMatte.render(renderer);
+      abyss.paint(renderer);
+    } else {
+      const polar = pose.study.word === 'Aurora';
+      (polar ? aurora : lens).update(pose, cssWidth, cssHeight, 1);
+      drawSurface(pose, polar, mirror.target);
+    }
+    renderer.setRenderTarget(null);
+    view.matte.value = 0;
+  }
+
   const frame = (now: number): void => {
     if (disposed || (motion?.settings.frozen && !dirty)) return;
     tick += 1;
@@ -216,7 +260,12 @@ export async function createEngine(init: EngineInit): Promise<Engine> {
     lastNow = now;
     const dt = Math.min(dtMs, 50) / 1000;
     const paused = motion?.settings.frozen;
-    motion?.advance((motion.settings.cue ? dtMs : Math.min(dtMs, 120)) / 1000);
+    if (reflection) {
+      reflection.advance(dtMs / 1000);
+      motion = reflection.current;
+      if (reflection.visibility > 0) captureNext(reflection);
+      view.dissolve.value = reflection.progress;
+    }
     timeS += dt;
     view.time.value = motion?.seconds ?? timeS;
     const dive = motion?.dive;
@@ -287,25 +336,24 @@ export async function createEngine(init: EngineInit): Promise<Engine> {
       source.update(timeS);
     }
 
-    if (polar && aurora && polarQuad) {
-      renderer.setRenderTarget(surface);
-      aurora.render(renderer);
-      renderer.setRenderTarget(null);
-      polarQuad.render(renderer);
-      aurora.paint(renderer);
-    } else if (!underwater) {
-      renderer.setRenderTarget(surface);
-      surfaceQuad.render(renderer);
-      lens?.sculpture.render(renderer);
-      if (motion?.study.word === 'Storm' && (!dive || dive.fragments > 0)) lens?.shards.render(renderer);
-      renderer.setRenderTarget(null);
-      compositeQuad.render(renderer);
-    }
+    if (!underwater) drawSurface(motion, polar, null);
     if (deepQuad && (underwater || split)) {
       renderer.autoClear = !split;
       deepQuad.render(renderer);
       abyss?.paint(renderer);
       renderer.autoClear = true;
+    }
+    if (mirror && mirrorQuad && reflection && reflection.visibility > 0) {
+      // Only shade the pool at rest. The lift takes over the full frame.
+      const resting = reflection.progress === 0;
+      if (resting) {
+        renderer.setScissor(mirror.bounds);
+        renderer.setScissorTest(true);
+      }
+      renderer.autoClear = false;
+      mirrorQuad.render(renderer);
+      renderer.autoClear = true;
+      if (resting) renderer.setScissorTest(false);
     }
     first = false;
     if (motion) studio?.onDraw(motion.seconds, motion.study.word, dive?.phase, rise?.phase);
@@ -366,6 +414,7 @@ export async function createEngine(init: EngineInit): Promise<Engine> {
 
   return {
     info,
+    lift: reflection,
     resize(width, height, nextDpr) {
       cssWidth = Math.max(1, width);
       cssHeight = Math.max(1, height);
@@ -375,9 +424,10 @@ export async function createEngine(init: EngineInit): Promise<Engine> {
       governor.pause(RESIZE_PAUSE_FRAMES);
     },
     look(x, y) {
-      if (!motion?.settings.frozen) motion?.look(x, y);
+      if (!motion?.settings.frozen && reflection?.phase === 'idle') motion?.look(x, y);
     },
     pointer(sample) {
+      if (sample.active && reflection && reflection.phase !== 'idle') return;
       if (motion?.settings.frozen || motion?.settings.cue || motion?.dive || motion?.rise) return;
       if (motion) {
         // Preserve the grab point even when moves arrive faster than frames.
@@ -402,7 +452,8 @@ export async function createEngine(init: EngineInit): Promise<Engine> {
         pending = null;
       }
       if (settings.frozen !== motion.settings.frozen || settings.cue !== motion.settings.cue) lastNow = 0;
-      motion.configure(settings);
+      if (reflection) reflection.configure(settings);
+      else motion.configure(settings);
       dirty = true;
     },
     resetStats() {
@@ -437,6 +488,7 @@ export async function createEngine(init: EngineInit): Promise<Engine> {
       lightning?.dispose();
       materials.forEach(material => material.dispose());
       lettering?.dispose();
+      mirror?.target.dispose();
       surface.dispose();
       fluid?.volume.dispose();
       renderer.dispose();

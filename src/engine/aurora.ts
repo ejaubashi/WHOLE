@@ -9,6 +9,7 @@ import { lightLeak } from './studioLight';
 import { ribbonGeometry } from './sculpture';
 import { createPolarSky } from './polarSky';
 import { createStarlight } from './starlight';
+import { dissolve } from './reflection';
 import type { View } from './view';
 
 type F = THREE.Node<'float'>;
@@ -78,13 +79,13 @@ export function createAurora(view: View, lettering: THREE.Texture, noise: THREE.
         .add(spectral.mul(pow(rim, 2)).mul(power.mul(.64).add(.67)));
       const facing = smoothstep(aa.negate(), aa, g.a);
       const woven = mix(glass, pearl, ink.mul(facing.mul(.73).oneMinus()));
-      color.assign(mix(color, woven, coverage));
+      color.assign(mix(color, dissolve(world, woven, view.dissolve, color), coverage));
     });
     if (view.cutout) return vec4(color, coverage);
     const edge = uv().sub(0.5);
     color.mulAssign(dot(edge, edge).mul(0.38).oneMinus());
     color.addAssign(noiseAt(screenCoordinate.xy.div(256)).x.mul(0.018));
-    return vec4(lightLeak(color, edge, aspect, passage), 1);
+    return vec4(lightLeak(color, edge, aspect, passage), mix(1, coverage, view.matte));
   });
 
   function update(motion: StudioMotion, width: number, height: number, letterAspect: number) {
@@ -93,7 +94,7 @@ export function createAurora(view: View, lettering: THREE.Texture, noise: THREE.
     const { spanX, spanY, wordWidth } = frame;
     span.value.set(spanX, spanY);
     word.value.set(Math.min(wordWidth, letterAspect * 0.7), Math.min(0.7, wordWidth / letterAspect));
-    opacity.value = motion.ink * (rise?.title ?? 1);
+    opacity.value = motion.word ? motion.ink * (rise?.title ?? 1) : 0;
     lift.value = 1 - (rise?.settle ?? 1);
     passage.value = motion.passage;
     zoom.value = frame.cameraScale + motion.passage ** 2 * 4.8 + lift.value * 0.16;

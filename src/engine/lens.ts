@@ -8,6 +8,7 @@ import { createSculpture } from './sculpture';
 import { createShards } from './shards';
 import { createStudioLight } from './studioLight';
 import type { Fluid } from './fluid';
+import { dissolve } from './reflection';
 import type { View } from './view';
 
 type F = THREE.Node<'float'>;
@@ -252,10 +253,10 @@ export function createLens(view: View, fluid: Fluid | null, fluidRadius: number,
         const inside = smoothstep(0.98, 1.01, length(disc)).oneMinus();
         glass.assign(mix(glass, eclipse.add(glimmer), inside.mul(smoothstep(1.99, 2.01, depth).oneMinus())));
       });
-      color.assign(mix(color, glass, coverage));
+      color.assign(mix(color, dissolve(p, glass, view.dissolve, color), coverage));
     });
     if (view.cutout) return vec4(color, coverage);
-    return vec4(studio.finish(color, projection), 1);
+    return vec4(studio.finish(color, projection), mix(1, coverage, view.matte));
   });
 
   function update(motion: StudioMotion, width: number, height: number, letterAspect: number) {
@@ -265,7 +266,7 @@ export function createLens(view: View, fluid: Fluid | null, fluidRadius: number,
     const pour = pourAt(motion.seconds, spanY);
     portrait.value = Math.max(0, Math.min(1, (spanY - spanX) * 0.85));
     const dive = motion.dive;
-    opacity.value = motion.ink * (dive?.title ?? 1);
+    opacity.value = motion.word ? motion.ink * (dive?.title ?? 1) : 0;
     descent.value = (dive?.tracking ?? 0) * spanY;
     word.value.set(Math.min(wordWidth, letterAspect * 0.7), Math.min(0.7, wordWidth / letterAspect));
     const x = shot ? shot.pan : motion.shiftX + motion.lookX * 0.023;

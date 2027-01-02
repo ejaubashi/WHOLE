@@ -10,6 +10,8 @@ export function createView(cutout = false) {
   const camRight = uniform(new THREE.Vector3(1, 0, 0));
   const camUp = uniform(new THREE.Vector3(0, 1, 0));
   const time = uniform(0);
+  const matte = uniform(0);
+  const dissolve = uniform(0);
   const aspect = uniform(1);
   const pointerOrigin = uniform(new THREE.Vector3(0, 0, 4));
   const pointerDir = uniform(new THREE.Vector3(0, 0, -1));
@@ -33,7 +35,7 @@ export function createView(cutout = false) {
     aspect.value = viewAspect;
   };
 
-  return { cutout, camPos, camFwd, camRight, camUp, time, aspect, pointerOrigin, pointerDir, pointerStrength, ndc, rayDir, setCamera };
+  return { cutout, matte, dissolve, camPos, camFwd, camRight, camUp, time, aspect, pointerOrigin, pointerDir, pointerStrength, ndc, rayDir, setCamera };
 }
 
 export type View = ReturnType<typeof createView>;

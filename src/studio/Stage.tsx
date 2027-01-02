@@ -3,6 +3,7 @@
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useEffect, useEffectEvent, useRef, type PointerEvent } from 'react';
+import { reflectionFrame } from '@/core/reflection';
 import { neighbour, POUR_SECONDS, type StudioSettings } from '@/core/studio';
 import type { Engine } from '@/engine/createEngine';
 import { createLightning } from './lightning';
@@ -26,6 +27,8 @@ export function Stage({ settings, status, onStatus, onTime }: Props) {
   const router = useRouter();
   const wheel = useRef({ sum: 0, last: 0, lockedUntil: 0 });
   const stage = useRef<HTMLDivElement>(null);
+  const handle = useRef<HTMLButtonElement>(null);
+  const grab = useRef<{ id: number; x: number; y: number; travel: number; moved: boolean } | null>(null);
   const engine = useRef<Engine | null>(null);
   const reportTime = useEffectEvent((seconds: number) => onTime?.(seconds));
   const current = useEffectEvent(() => settings);
@@ -36,7 +39,12 @@ export function Stage({ settings, status, onStatus, onTime }: Props) {
     let cancelled = false;
     const canvas = document.createElement('canvas');
     const observer = new ResizeObserver(() => {
-      engine.current?.resize(element.clientWidth, element.clientHeight, window.devicePixelRatio);
+      const { clientWidth: width, clientHeight: height } = element;
+      engine.current?.resize(width, height, window.devicePixelRatio);
+      const pool = reflectionFrame(width, height);
+      if (handle.current) Object.assign(handle.current.style, {
+        width: pool.width + 'px', height: pool.height + 'px', top: pool.centre + 'px',
+      });
     });
 
     function stop() {
@@ -44,6 +52,7 @@ export function Stage({ settings, status, onStatus, onTime }: Props) {
       observer.disconnect();
       engine.current?.dispose();
       engine.current = null;
+      if (handle.current) handle.current.hidden = true;
       canvas.remove();
     }
 
@@ -98,6 +107,11 @@ export function Stage({ settings, status, onStatus, onTime }: Props) {
               if (rise) canvas.dataset.rise = rise;
               else delete canvas.dataset.rise;
             }
+            const lift = created.lift;
+            if (lift && canvas.dataset.lift !== lift.phase) canvas.dataset.lift = lift.phase;
+            const button = handle.current;
+            const hidden = !lift?.available;
+            if (button && button.hidden !== hidden) button.hidden = hidden;
             if (current().cue) reportTime(seconds);
             const phase = seconds < POUR_SECONDS ? 'pour' : 'settled';
             if (canvas.dataset.phase !== phase) canvas.dataset.phase = phase;
@@ -135,6 +149,24 @@ export function Stage({ settings, status, onStatus, onTime }: Props) {
     point(((event.clientX - rect.left) / rect.width) * 2 - 1, 1 - ((event.clientY - rect.top) / rect.height) * 2, true);
   }
 
+  function pull(event: PointerEvent<HTMLButtonElement>) {
+    const start = grab.current;
+    if (!start || start.id !== event.pointerId) return;
+    if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > 6) start.moved = true;
+    if (start.moved) engine.current?.lift?.pull((start.y - event.clientY) / start.travel);
+  }
+
+  function cancelLift() {
+    grab.current = null;
+    engine.current?.lift?.cancel();
+  }
+
+  function openReflection(tap: boolean) {
+    grab.current = null;
+    const target = engine.current?.lift?.release(tap);
+    if (target) router.push(target.path, { scroll: false });
+  }
+
   const release = () => point(0, 0, false);
   return (
     <div
@@ -147,7 +179,7 @@ export function Stage({ settings, status, onStatus, onTime }: Props) {
         : `Still liquid sculpture, ${title}.`}
       tabIndex={interactive ? 0 : undefined}
       onWheel={(event) => {
-        if (settings.cue || event.ctrlKey || event.metaKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+        if (grab.current || settings.cue || event.ctrlKey || event.metaKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
         const now = performance.now();
         const gesture = wheel.current;
         if (now < gesture.lockedUntil) return;
@@ -161,11 +193,12 @@ export function Stage({ settings, status, onStatus, onTime }: Props) {
         router.push(next.path, { scroll: false });
       }}
       onPointerDown={(event) => {
-        if (!interactive || !event.isPrimary || event.button !== 0) return;
+        if (event.target === handle.current || !interactive || !event.isPrimary || event.button !== 0) return;
         event.currentTarget.setPointerCapture(event.pointerId);
         drag(event);
       }}
       onPointerMove={(event) => {
+        if (grab.current) return;
         if (interactive && event.pointerType === 'mouse') {
           engine.current?.look(2 * event.clientX / window.innerWidth - 1, 2 * event.clientY / window.innerHeight - 1);
         }
@@ -175,6 +208,8 @@ export function Stage({ settings, status, onStatus, onTime }: Props) {
       onLostPointerCapture={release}
       onBlur={release}
       onKeyDown={(event) => {
+        if (event.key === 'Escape') cancelLift();
+        if (event.target === handle.current) return;
         const pos = keys.get(event.key);
         if (!interactive || !pos) return;
         event.preventDefault();
@@ -182,6 +217,29 @@ export function Stage({ settings, status, onStatus, onTime }: Props) {
       }}
       onKeyUp={(event) => { if (keys.has(event.key)) release(); }}
     >
+      <button ref={handle} type="button" className="reflection" hidden
+        aria-label="Lift reflection" aria-describedby="reflected-piece"
+        onPointerDown={(event) => {
+          if (!event.isPrimary || event.button !== 0 || !engine.current?.lift?.begin()) return;
+          const parent = event.currentTarget.parentElement!;
+          const { travel } = reflectionFrame(parent.clientWidth, parent.clientHeight);
+          event.currentTarget.setPointerCapture(event.pointerId);
+          grab.current = { id: event.pointerId, x: event.clientX, y: event.clientY, travel, moved: false };
+        }}
+        onPointerMove={pull}
+        onPointerUp={event => {
+          if (grab.current?.id !== event.pointerId) return;
+          pull(event);
+          openReflection(!grab.current.moved);
+        }}
+        onPointerCancel={cancelLift}
+        onLostPointerCapture={cancelLift}
+        onBlur={cancelLift}
+        onClick={event => {
+          if (event.detail === 0 && engine.current?.lift?.begin()) openReflection(true);
+        }}
+      />
+      <span hidden id="reflected-piece">Open the next sculpture, {neighbour(settings.study, 1).word}.</span>
       {status !== 'live' && (
         <picture>
           <source media="(orientation: portrait)" srcSet={`${poster}-portrait.webp`} />

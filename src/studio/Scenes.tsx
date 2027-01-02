@@ -50,7 +50,10 @@ export function Caption({ study, hint }: { study: Study; hint: string }) {
         <span className="sr-only">of </span>{twoDigits(STUDIES.length)}
         <span className="sr-only">, {study.word}</span>
       </span>
-      <span className="hint">{hint}</span>
+      <span className="hint">
+        <span>{hint}</span>
+        <span className="lift-hint" aria-hidden="true">Lift the reflection</span>
+      </span>
     </div>
   );
 }

@@ -39,6 +39,8 @@ Choose **Invite** and copy the link to share your first word and stroke. The rec
 
 ## Gallery controls
 
+Look beneath the first knot for the reflection of a golden helix. Each piece casts the next sculpture onto the floor. Drag the reflection up to raise it through the surface. Pull back or press Escape before releasing to stay. You can also tap the reflection or focus **Lift reflection** and press Enter or Space. When motion is paused, the change is immediate.
+
 Choose **Scenes** to see all eight works. In the row below the artwork, hover or focus a miniature to see it move. On a touchscreen, slide along the row and release to choose a piece. With a miniature focused, use the left and right arrow keys to browse, Home and End to jump, and Enter to open. You can also scroll or use the navigation arrows.
 
 Focus the sculpture and hold an arrow key to interact. **Freeze** stops the motion. **Light** changes the lighting angle even when frozen. **Aa** adds a word of up to ten characters. **Hide lettering** clears the glass across all scenes. **Show lettering** restores each scene’s custom text. These preferences stay in memory in the current tab.
@@ -56,6 +58,8 @@ Use Node 24, then run `npm ci` and `npm run dev`.
 The studio uses the main thread. Hardware WebGPU runs the particle simulation in Whole and Touch. WebGL 2 uses an analytic surface with the same studio lighting and typography. Reduced motion starts on a static WebGL frame. Browsers without a usable renderer get the landscape or portrait stills in `public/`.
 
 The renderer builds the backdrop and light projections procedurally. The original scenery is archived in `assets/landscapes/` outside the static export. Each glass mesh shares a single set of triangle indices across its poses. The renderer blends positions and normals together to keep reflections moving with each surface. Whole has a third pose built from the same ellipses as the masthead. The six finer ribbons become inlays between the seven main rings.
+
+The reflection uses the next sculpture’s actual geometry and lighting. The renderer caches its color and silhouette together while only the water ripples. During a lift the same pose turns with the drag and becomes the active sculpture when the transition finishes. The separate film retains its camera moves.
 
 The miniatures use the same meshes as the full sculptures. Each preview has 24 poses rendered against transparency. The gallery fetches the motion strip only when a visitor pauses over a piece and allows motion. The two typefaces, [Bodoni Moda](public/bodoni-moda-license.txt) and [Manrope](public/manrope-license.txt), are served locally under the SIL Open Font License.
 

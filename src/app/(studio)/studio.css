@@ -73,6 +73,17 @@
 .stage[tabindex] { cursor: grab; }
 .stage[tabindex]:active { cursor: grabbing; }
 .stage[data-status=loading] canvas { visibility: hidden; }
+.stage .reflection {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  cursor: grab;
+  touch-action: pinch-zoom;
+}
+.stage .reflection:active { cursor: grabbing; }
+.stage .reflection:focus-visible { box-shadow: 0 0 0 4px #fff9; }
 .poster { object-fit: cover; object-position: 50% 45%; }
 .studio::before {
   content: "";
@@ -167,7 +178,26 @@
   letter-spacing: 0.14em;
 }
 .count [aria-hidden] { width: 32px; height: 1px; background: currentColor; opacity: 0.5; }
-.hint { font-size: clamp(16px, 1.33vw, 21px); font-weight: 530; letter-spacing: -0.035em; }
+.hint { position: relative; font-size: clamp(16px, 1.33vw, 21px); font-weight: 530; letter-spacing: -0.035em; }
+
+.lift-hint { position: absolute; inset: 0 auto auto 0; white-space: nowrap; opacity: 0; }
+.studio:has(.reflection:is(:hover, :focus-visible, :active)) .hint > span:first-child { opacity: 0; }
+.studio:has(.reflection:is(:hover, :focus-visible, :active)) .lift-hint { opacity: 1; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .studio[data-scene=Whole]:has(.stage[tabindex] .reflection:not([hidden])) .hint:not(:hover) {
+    & > span:first-child { animation: gesture 4s 2s; }
+    & > .lift-hint { animation: discover 4s 2s; }
+  }
+  @keyframes discover {
+    0%, 100% { opacity: 0; }
+    9%, 91% { opacity: 1; }
+  }
+  @keyframes gesture {
+    0%, 100% { opacity: 1; }
+    9%, 91% { opacity: 0; }
+  }
+}
 
 /* Tools stay together as the navigator moves to a second row. */
 .dock {
