@@ -79,9 +79,10 @@
   transform: translateY(-95%) scale(1.92);
   transition: transform 330ms cubic-bezier(.22,.82,.22,1.08);
 }
-/* Keep the lifted piece clickable if the cursor follows it upward. */
+/* Keep the hit area until pointerleave. Removing it on :hover loss
+   can drop the pointerout event before the lifted piece settles. */
 @media (hover: hover) and (min-width: 1041px) {
-  .strip [data-preview]:hover::after { content: ""; position: absolute; inset: -120% 0 0; }
+  .strip [data-preview]::after { content: ""; position: absolute; inset: -120% 0 0; }
 }
 .miniature .poses {
   position: absolute;

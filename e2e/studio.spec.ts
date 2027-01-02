@@ -250,6 +250,7 @@ test('the scene strip supports keyboard previews and keeps hidden custom letteri
 });
 
 test('the eight glass miniatures have transparent edges and only the inspected piece animates', async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 600 });
   await page.goto('./gallery/');
   const strip = page.locator('.strip');
   const images = strip.locator('.miniature img');
@@ -280,7 +281,8 @@ test('the eight glass miniatures have transparent edges and only the inspected p
   await expect(bloom.locator('.poses')).toHaveAttribute('data-ready', 'true');
   await expect(strip.locator('.poses')).toHaveCount(1);
   await expect(page).toHaveURL(/\/gallery\/$/);
-  await page.mouse.move(2, 2);
+  await page.getByRole('button', { name: 'Scenes' }).hover();
+  await expect(strip.locator('[data-preview]')).toHaveCount(0);
   await expect(strip.locator('.poses')).toHaveCount(0);
 });
 
