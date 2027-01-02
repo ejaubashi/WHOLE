@@ -14,7 +14,7 @@ export const SHOT_SECONDS = 9;
 export const DURATION = SHOT_SECONDS * STUDIES.length;
 export const CUT_SECONDS = 0.78;
 export const HORIZON = 0.665;
-export const CENTRE_Y = 0.415;
+export const CENTRE_Y = 0.45;
 
 export function smooth(from: number, to: number, t: number) {
   const u = Math.max(0, Math.min(1, (t - from) / (to - from)));

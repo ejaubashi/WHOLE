@@ -133,7 +133,9 @@ export function createLens(view: View, fluid: Fluid | null, fluidRadius: number,
     const bg = studio.background(projection);
     const ink = mix(vec3(0.041, 0.052, 0.075), vec3(0.976, 0.953, 0.918), max(studio.night, weather.active));
     const letters = inkAt(p);
-    const color = mix(bg, ink, letters).toVar();
+    // Retain the environment inside the glass. Outside it, the cutout
+    // uses transparent black so even subpixel edges are premultiplied.
+    const color = (view.cutout ? vec3(0) : mix(bg, ink, letters)).toVar();
     const g = texture(surface, projection.source) as unknown as THREE.Node<'vec4'>;
     const coverage = smoothstep(0.06, 0.94, length(g.rgb));
     If(coverage.greaterThan(0), () => {
@@ -252,6 +254,7 @@ export function createLens(view: View, fluid: Fluid | null, fluidRadius: number,
       });
       color.assign(mix(color, glass, coverage));
     });
+    if (view.cutout) return vec4(color, coverage);
     return vec4(studio.finish(color, projection), 1);
   });
 

@@ -58,7 +58,7 @@ describe('studio', () => {
     expect(m.seconds).toBe(0);
   });
 
-  it('respects hidden lettering throughout a crossing replay and restores it after the film', () => {
+  it('keeps the artwork clear through crossings, film playback and exit', () => {
     const hidden = { ...initial, study: studyAt('/aurora/'), word: '', replay: 1 };
     const motion = new StudioMotion(initial);
     motion.configure(hidden);
@@ -68,7 +68,9 @@ describe('studio', () => {
     expect(motion.study.word).toBe('Aurora');
     expect(motion.word).toBe('');
     motion.configure({ ...hidden, cue: { from: 0 } });
-    expect(motion.word).toBe('Whole');
+    expect(motion.word).toBe('');
+    motion.advance(55);
+    expect(motion.word).toBe('');
     motion.configure(hidden);
     expect(motion.word).toBe('');
   });

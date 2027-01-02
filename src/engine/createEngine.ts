@@ -23,6 +23,8 @@ export interface EngineInit {
   options: EngineOptions;
   studio?: {
     settings: StudioSettings;
+    // The offline renderer supplies a paused pose for an isolated sculpture.
+    cutout?: StudioMotion;
     lightning: HTMLCanvasElement;
     lettering: { canvas: HTMLCanvasElement; draw(word: string): number };
     onDraw(seconds: number, scene: string, dive?: string, rise?: string): void;
@@ -79,7 +81,7 @@ export async function createEngine(init: EngineInit): Promise<Engine> {
   const renderer = new THREE.WebGPURenderer({
     canvas: init.canvas,
     antialias: false,
-    alpha: false,
+    alpha: !!studio?.cutout,
     depth: false,
     stencil: false,
     forceWebGL: options.backend === 'webgl',
@@ -114,7 +116,7 @@ export async function createEngine(init: EngineInit): Promise<Engine> {
 
   const plan = framePlan(await measureRefresh());
   const tier = pickTier({ backend, mobile: options.mobile }, options.particles);
-  const view = createView();
+  const view = createView(!!studio?.cutout);
   const surface = new THREE.RenderTarget(8, 8, {
     type: THREE.HalfFloatType,
     depthBuffer: !!studio,
@@ -125,7 +127,7 @@ export async function createEngine(init: EngineInit): Promise<Engine> {
   });
 
   const fluid = backend === 'webgpu' ? createFluid(view, tier) : null;
-  const motion = studio ? new StudioMotion(studio.settings) : null;
+  const motion = studio ? studio.cutout ?? new StudioMotion(studio.settings) : null;
   const lettering = studio ? new THREE.CanvasTexture(studio.lettering.canvas) : null;
   if (lettering) lettering.flipY = false;
   let drawnWord: string | null = null;

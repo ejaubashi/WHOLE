@@ -54,7 +54,7 @@ export function createAurora(view: View, lettering: THREE.Texture, noise: THREE.
     const world = source.sub(centre).mul(vec2(span.x, span.y.negate()));
     const bg = sky(source);
     const ink = inkAt(world);
-    const color = mix(bg, pearl, ink).toVar();
+    const color = (view.cutout ? vec3(0) : mix(bg, pearl, ink)).toVar();
     const g = texture(surface, source) as unknown as THREE.Node<'vec4'>;
     const coverage = smoothstep(0.12, 0.88, length(g.rgb));
     const aa = clamp(fwidth(g.a), 0.002, 0.065);
@@ -80,6 +80,7 @@ export function createAurora(view: View, lettering: THREE.Texture, noise: THREE.
       const woven = mix(glass, pearl, ink.mul(facing.mul(.73).oneMinus()));
       color.assign(mix(color, woven, coverage));
     });
+    if (view.cutout) return vec4(color, coverage);
     const edge = uv().sub(0.5);
     color.mulAssign(dot(edge, edge).mul(0.38).oneMinus());
     color.addAssign(noiseAt(screenCoordinate.xy.div(256)).x.mul(0.018));

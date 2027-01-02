@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 
 test('pour, sculpt, freeze, relight and replay the same surface', async ({ page }) => {
+  // Both pours have their own 20s deadline, in addition to the interactions.
+  test.setTimeout(90_000);
   await page.goto('./gallery/');
   const canvas = page.locator('canvas');
   await expect(canvas).toHaveAttribute('data-phase', 'settled', { timeout: 20_000 });
@@ -212,7 +214,9 @@ test('the scene strip supports keyboard previews and keeps hidden custom letteri
   await expect(canvas).toHaveAttribute('data-study', 'Whole');
   const first = await canvas.elementHandle();
   const type = page.getByRole('button', { name: /Change text/ });
+  await expect(type).toHaveAttribute('data-lettering', 'off');
   await type.click();
+  await expect(page.getByRole('textbox')).toHaveValue('');
   await page.getByRole('textbox').fill('Pearl');
   await page.getByRole('button', { name: 'Apply' }).click();
   await expect(page.getByRole('group', { name: /Still liquid sculpture, Pearl/ })).toBeVisible();
@@ -226,7 +230,8 @@ test('the scene strip supports keyboard previews and keeps hidden custom letteri
   await whole.focus();
   await page.keyboard.press('ArrowLeft');
   await expect(aurora).toBeFocused();
-  await expect(aurora.locator('.preview')).toBeVisible();
+  await expect(aurora).toHaveAttribute('data-preview', 'true');
+  await expect(aurora.locator('.poses')).toHaveCount(0);
   await page.keyboard.press('Enter');
   await expect(canvas).toHaveAttribute('data-study', 'Aurora');
   await expect(aurora).toHaveAttribute('aria-current', 'page');
@@ -244,6 +249,72 @@ test('the scene strip supports keyboard previews and keeps hidden custom letteri
   expect(await page.pageErrors()).toEqual([]);
 });
 
+test('the eight glass miniatures have transparent edges and only the inspected piece animates', async ({ page }) => {
+  await page.goto('./gallery/');
+  const strip = page.locator('.strip');
+  const images = strip.locator('.miniature img');
+  await expect(images).toHaveCount(8);
+  const alpha = await images.evaluateAll(async (images: HTMLImageElement[]) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 64;
+    const context = canvas.getContext('2d', { willReadFrequently: true })!;
+    await Promise.all(images.map(image => image.decode()));
+    return images.map(image => {
+      context.clearRect(0, 0, 64, 64);
+      context.drawImage(image, 0, 0, 64, 64);
+      const pixels = context.getImageData(0, 0, 64, 64).data;
+      let clear = 0, solid = 0;
+      for (let i = 3; i < pixels.length; i += 4) {
+        if (pixels[i] === 0) clear++;
+        if (pixels[i]! > 220) solid++;
+      }
+      return { clear, solid };
+    });
+  });
+  for (const { clear, solid } of alpha) {
+    expect(clear).toBeGreaterThan(1000);
+    expect(solid).toBeGreaterThan(350);
+  }
+  const bloom = strip.getByRole('link', { name: /Bloom/ });
+  await bloom.hover();
+  await expect(bloom.locator('.poses')).toHaveAttribute('data-ready', 'true');
+  await expect(strip.locator('.poses')).toHaveCount(1);
+  await expect(page).toHaveURL(/\/gallery\/$/);
+  await page.mouse.move(2, 2);
+  await expect(strip.locator('.poses')).toHaveCount(0);
+});
+
+test.describe('touch collection', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+
+  test('slide to inspect, release to choose, cancel to stay', async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'Touch sequences use Chromium input events');
+    await page.goto('./gallery/');
+    await expect(page.locator('canvas')).toHaveAttribute('data-study', 'Whole');
+    const strip = page.locator('.strip');
+    const { x, y, width, height } = (await strip.boundingBox())!;
+    const session = await page.context().newCDPSession(page);
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd' | 'touchCancel', index?: number) =>
+      session.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: index === undefined ? [] : [{ x: x + (index + .5) * width / 8, y: y + height / 2 }],
+      });
+    await touch('touchStart', 1);
+    await touch('touchMove', 4);
+    await expect(strip.locator('[data-preview]')).toHaveAttribute('aria-label', /Bloom/);
+    await expect(page).toHaveURL(/\/gallery\/$/);
+    await touch('touchEnd');
+    await expect(page.locator('canvas')).toHaveAttribute('data-study', 'Bloom');
+    await strip.getByRole('link', { name: /Abyss/ }).tap();
+    await expect(page.locator('canvas')).toHaveAttribute('data-study', 'Abyss');
+    await touch('touchStart', 3);
+    await touch('touchCancel');
+    await expect(strip.locator('[data-preview]')).toHaveCount(0);
+    await expect(page).toHaveURL(/\/abyss\/$/);
+    expect(await page.pageErrors()).toEqual([]);
+  });
+});
+
 test('film controls fade during playback, wake on movement and preview scenes without seeking', async ({ page }) => {
   await page.setViewportSize({ width: 640, height: 400 });
   await page.goto('./gallery/');
@@ -252,9 +323,14 @@ test('film controls fade during playback, wake on movement and preview scenes wi
   const transport = page.locator('.transport');
   await page.mouse.move(120, 100);
   await expect(transport).toHaveCSS('opacity', '0');
-  await page.mouse.move(160, 120);
+  // Wake the controls by moving to Pause itself. A separate locator click
+  // can spend the entire idle period checking stability on a software GPU.
+  const pause = (await page.getByRole('button', { name: 'Pause film' }).boundingBox())!;
+  const x = pause.x + pause.width / 2, y = pause.y + pause.height / 2;
+  await page.mouse.move(x, y);
   await expect(transport).toHaveCSS('opacity', '1');
-  await page.getByRole('button', { name: 'Pause film' }).click();
+  await page.mouse.click(x, y);
+  await expect(page.getByRole('button', { name: 'Resume film' })).toBeVisible();
   const range = page.getByRole('slider', { name: 'Film position' });
   const position = await range.inputValue();
   const box = (await range.boundingBox())!;

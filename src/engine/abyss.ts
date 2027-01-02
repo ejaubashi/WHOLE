@@ -46,7 +46,7 @@ export function createAbyss(view: View, lettering: THREE.Texture, noise: THREE.T
   const crest = glow(height.mul(4.5).sub(pulse.mul(1.7))).mul(.46);
   const light = flare.add(smoothstep(.9, 1, comb).mul(.67)).mul(crest.add(.52).add(power.mul(.29)).add(smoothstep(.22, .58, height.negate()).mul(.54)))
     .mul(smoothstep(-.36, .34, depth).mul(.89).add(.11)).mul(ascent.oneMinus()).mul(reveal);
-  material.fragmentNode = vec4(tint.mul(light), 1);
+  material.fragmentNode = vec4(tint.mul(view.cutout ? light.add(.077) : light), 1);
   material.transparent = true;
   material.blending = THREE.AdditiveBlending;
   material.depthTest = material.depthWrite = false;
@@ -94,6 +94,7 @@ export function createAbyss(view: View, lettering: THREE.Texture, noise: THREE.T
     const color = water.add(radiance).add(polarLight).toVar();
 
     const creature = jelly(p.div(max(reveal, 0.001)), t, flow, sun.sub(0.5), power);
+    if (view.cutout) return vec4(creature.emission, creature.cover);
     const ripple = vec2(sin(world.y.mul(18).add(t)), cos(world.x.mul(12).sub(t))).mul(0.004);
     const refracted = world.add(ripple).add(creature.lens.mul(reveal));
     const ink = texture(lettering, refracted.div(vec2(word.x, word.y.negate())).add(0.5)).r.mul(opacity);

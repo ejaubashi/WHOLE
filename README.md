@@ -8,7 +8,7 @@ Choose **Scenes** to enter any of the eight sculptures or **Menu → Full galler
 
 ## Sculptures
 
-Each piece has its own material and silhouette. A soft shadow and a narrow spectrum of refracted light follow the sculpture across the studio floor. The lettering passes between the folds of the glass as it turns.
+Each piece has its own material and silhouette. A soft shadow and a narrow spectrum of refracted light follow the sculpture across the studio floor. The gallery, film and loading images all open without titles.
 
 | Scene | Route | Interaction |
 | --- | --- | --- |
@@ -39,13 +39,13 @@ Choose **Invite** and copy the link to share your first word and stroke. The rec
 
 ## Gallery controls
 
-Choose **Scenes** to see all eight works with their gestures. The strip below the artwork links to each scene. Hover or focus a thumbnail for a larger preview on wide screens. With a thumbnail focused, use the left and right arrow keys to browse, Home and End to jump, and Enter to open. You can also scroll or use the navigation arrows.
+Choose **Scenes** to see all eight works. In the row below the artwork, hover or focus a miniature to see it move. On a touchscreen, slide along the row and release to choose a piece. With a miniature focused, use the left and right arrow keys to browse, Home and End to jump, and Enter to open. You can also scroll or use the navigation arrows.
 
 Focus the sculpture and hold an arrow key to interact. **Freeze** stops the motion. **Light** changes the lighting angle even when frozen. **Aa** adds a word of up to ten characters. **Hide lettering** clears the glass across all scenes. **Show lettering** restores each scene’s custom text. These preferences stay in memory in the current tab.
 
 In Storm, choose **Dive** to follow the last strike underwater. In Abyss, choose **Rise** to surface at night. The circular arrow replays the dive in Abyss, the rise in Aurora and the pour everywhere else.
 
-**Play film** starts a silent 72-second film with eight nine-second shots. The camera dives at 0:54 and resurfaces at 1:03. Hover over the timeline to preview a chapter or drag to seek. Controls fade during uninterrupted playback and return on a tap, pointer movement or key press. The film uses its original titles. **Exit film** or Escape returns to the original scene and lettering. A hidden tab pauses playback. A visitor who prefers reduced motion starts on a still frame and can opt into either mode.
+**Play film** starts a silent 72-second film with eight nine-second shots. The camera dives at 0:54 and resurfaces at 1:03. Hover over the timeline to preview a chapter or drag to seek. Controls fade during uninterrupted playback and return on a tap, pointer movement or key press. **Exit film** or Escape returns to the original scene and any personal lettering. A hidden tab pauses playback. A visitor who prefers reduced motion starts on a still frame and can opt into either mode.
 
 Acceptance checks cover a continuous canvas across all eight routes and browser history, keyboard browsing and timeline previews, lettering visibility, mobile scene selection, replaying both crossings, painting stars, reduced motion and a navigable fallback without graphics acceleration.
 
@@ -57,9 +57,9 @@ The studio uses the main thread. Hardware WebGPU runs the particle simulation in
 
 The renderer builds the backdrop and light projections procedurally. The original scenery is archived in `assets/landscapes/` outside the static export. Each glass mesh shares a single set of triangle indices across its poses. The renderer blends positions and normals together to keep reflections moving with each surface. Whole has a third pose built from the same ellipses as the masthead. The six finer ribbons become inlays between the seven main rings.
 
-Storm scatters 132 individually rotating crystals. Abyss shades two translucent bells and a skirt of rippling arms. Aurora interweaves 19 strands of glass. The two crossings share a moving waterline. The two typefaces, [Bodoni Moda](public/bodoni-moda-license.txt) and [Manrope](public/manrope-license.txt), are served locally under the SIL Open Font License.
+The miniatures use the same meshes as the full sculptures. Each preview has 24 poses rendered against transparency. The gallery fetches the motion strip only when a visitor pauses over a piece and allows motion. The two typefaces, [Bodoni Moda](public/bodoni-moda-license.txt) and [Manrope](public/manrope-license.txt), are served locally under the SIL Open Font License.
 
-To regenerate the stills and scene previews, run `node scripts/stills.mjs` with the development server running. To capture just the final three scenes, run `node scripts/stills.mjs storm abyss aurora`. To update only the thumbnails without lettering, run `node scripts/stills.mjs --previews`. Set `BASE_URL` to target a different server or base path. The script captures each scene directly from the settled WebGL canvas.
+To regenerate the stills and scene previews, run `node scripts/stills.mjs` with the development server running. To capture just the final three scenes, run `node scripts/stills.mjs storm abyss aurora`. Use `--posters` for the landscape and portrait loading images, or `--previews` for the transparent miniatures and their motion strips. The latter runs without a server. Set `BASE_URL` to target a different server or base path for the loading images.
 
 ## Check the Pages export
 

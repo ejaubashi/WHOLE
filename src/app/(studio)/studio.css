@@ -73,7 +73,7 @@
 .stage[tabindex] { cursor: grab; }
 .stage[tabindex]:active { cursor: grabbing; }
 .stage[data-status=loading] canvas { visibility: hidden; }
-.poster { object-fit: cover; object-position: 50% 41.5%; }
+.poster { object-fit: cover; object-position: 50% 45%; }
 .studio::before {
   content: "";
   position: absolute;
@@ -194,7 +194,7 @@
   transition: color 160ms, background 160ms;
 }
 .tools button[aria-expanded=true] { color: var(--play-ink, white); background: var(--play-bg, var(--ink)); }
-.tools [data-lettering=off] { text-decoration: line-through; }
+.tools [data-lettering=on] { text-decoration: underline; text-underline-offset: 4px; }
 .tools .type-button { font-size: 19px; font-weight: 540; letter-spacing: -0.05em; }
 .divider { width: 1px; height: 16px; background: var(--line); margin-inline: 5px; }
 .popover {

@@ -94,14 +94,14 @@ export function Tools({ angle, onAngle, word, onWord, lettering, onLettering, fr
             <button type="button" onClick={() => { onWord(''); close(); }}>Reset</button>
           </div>
           <div className="panel-row">
-            <input id="word" name="word" maxLength={10} defaultValue={word} autoComplete="off" aria-describedby="limit" />
+            <input id="word" name="word" maxLength={10} defaultValue={word} placeholder="Your text" autoComplete="off" aria-describedby="limit" />
             <button type="submit" className="apply">Apply</button>
           </div>
           <div className="panel-row">
             <small id="limit">Up to 10 characters</small>
-            <button type="button" onClick={() => { onLettering(); close(); }}>
+            {word && <button type="button" onClick={() => { onLettering(); close(); }}>
               {lettering ? 'Hide lettering' : 'Show lettering'}
-            </button>
+            </button>}
           </div>
         </form>
       )}

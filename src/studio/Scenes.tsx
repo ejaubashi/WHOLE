@@ -1,16 +1,34 @@
 import Image from 'next/image';
 import Link from 'next/link';
-import { useRef, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
 import { STUDIES, type Study } from '@/core/film';
 import { neighbour } from '@/core/studio';
 import { Icon } from './Icons';
 
 const twoDigits = (n: number) => String(n).padStart(2, '0');
+const source = (study: Study) => `${process.env.NEXT_PUBLIC_BASE_PATH ?? ''}/scenes/${study.word.toLowerCase()}`;
 
 function Thumbnail({ study }: { study: Study }) {
   return (
-    <Image width={512} height={320} unoptimized alt="" loading="eager" fetchPriority="low"
-      src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ''}/scenes/${study.word.toLowerCase()}.webp`} />
+    <Image width={320} height={320} unoptimized alt="" draggable={false} loading="eager" fetchPriority="low"
+      src={source(study) + '.webp'} />
+  );
+}
+
+// Only the piece under inspection requests its 24 poses. Keep the still
+// visible through a quick pass over the row, loading or a failed request.
+function Motion({ study }: { study: Study }) {
+  const [load, setLoad] = useState(false);
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const timer = window.setTimeout(() => setLoad(true), 120);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  return load && (
+    <Image className="poses" width={3456} height={144} unoptimized alt="" draggable={false}
+      loading="eager" data-ready={ready} onLoad={() => setReady(true)} src={source(study) + '-motion.webp'} />
   );
 }
 
@@ -18,7 +36,8 @@ export function ScenePreview({ study, label }: { study: Study; label: string }) 
   return (
     <span className="preview" aria-hidden="true">
       <Thumbnail study={study} />
-      <span>{study.word}<small>{label}</small></span>
+      <span className="sr-only">{study.word}</span>
+      <small>{label}</small>
     </span>
   );
 }
@@ -53,6 +72,55 @@ function browse(event: KeyboardEvent<HTMLDivElement>) {
   links[to]?.focus();
 }
 
+// The hit areas don't move when the sculptures rise. Sliding off the
+// collection cancels the gesture without committing an intermediate scene.
+function underFinger(event: PointerEvent<HTMLDivElement>) {
+  const rect = event.currentTarget.getBoundingClientRect();
+  const x = (event.clientX - rect.left) / rect.width;
+  if (x < 0 || x >= 1 || event.clientY < rect.top - 64 || event.clientY > rect.bottom + 16) return null;
+  return Math.floor(x * STUDIES.length);
+}
+
+function Strip({ current }: { current: Study }) {
+  const [active, setActive] = useState<number | null>(null);
+  const [scrubbing, setScrubbing] = useState(false);
+  return (
+    <div className="strip" onKeyDown={browse} data-scrub={scrubbing || undefined}
+      style={{ '--selected': STUDIES.indexOf(current) } as CSSProperties}
+      onPointerLeave={event => { if (event.pointerType === 'mouse') setActive(null); }}
+      onPointerDown={event => {
+        if (!event.isPrimary || event.pointerType === 'mouse' || event.button !== 0) return;
+        event.currentTarget.setPointerCapture(event.pointerId);
+        setScrubbing(true);
+        setActive(underFinger(event));
+      }}
+      onPointerMove={event => {
+        if (event.currentTarget.hasPointerCapture(event.pointerId)) setActive(underFinger(event));
+      }}
+      onPointerUp={event => {
+        const strip = event.currentTarget;
+        if (!strip.hasPointerCapture(event.pointerId)) return;
+        const to = underFinger(event);
+        if (to !== null) strip.querySelectorAll('a')[to]?.click();
+      }}
+      onLostPointerCapture={() => { setScrubbing(false); setActive(null); }}>
+      {STUDIES.map((study, index) => (
+        <Link key={study.path} href={study.path} scroll={false} draggable={false}
+          aria-label={`Scene ${twoDigits(index + 1)}, ${study.word}`} aria-current={current === study ? 'page' : undefined}
+          data-preview={index === active || undefined}
+          onPointerEnter={event => { if (event.pointerType === 'mouse') setActive(index); }}
+          onFocus={event => { if (event.currentTarget.matches(':focus-visible')) setActive(index); }}
+          onBlur={() => setActive(null)}>
+          <span className="miniature">
+            <Thumbnail study={study} />
+            {index === active && <Motion study={study} />}
+          </span>
+        </Link>
+      ))}
+    </div>
+  );
+}
+
 export function SceneNavigation({ current, live }: { current: Study; live: boolean }) {
   const previous = neighbour(current, -1);
   const next = neighbour(current, 1);
@@ -61,21 +129,12 @@ export function SceneNavigation({ current, live }: { current: Study; live: boole
 
   return (
     <nav className="pager" aria-label="Studies">
-      <Link href={previous.path} className="round previous" scroll={false}
-        aria-label={`Previous study, ${previous.word}`} data-tip={previous.word}>
+      <Link href={previous.path} className="round previous" scroll={false} aria-label={`Previous study, ${previous.word}`}>
         <Icon name="prev" />
       </Link>
-      <div className="strip" onKeyDown={browse}>
-        {STUDIES.map((study, index) => (
-          <Link key={study.path} href={study.path} scroll={false} aria-label={`Scene ${twoDigits(index + 1)}, ${study.word}`}
-            aria-current={current === study ? 'page' : undefined}>
-            <span className="frame"><Thumbnail study={study} /></span>
-            <ScenePreview study={study} label={twoDigits(index + 1)} />
-          </Link>
-        ))}
-      </div>
+      <Strip current={current} />
       <Link href={next.path} className={action ? 'crossing-button' : 'round next'} data-action={action} scroll={false}
-        aria-label={`${action ? action + ', ' : ''}Next study, ${next.word}`} data-tip={next.word}>
+        aria-label={`${action ? action + ', ' : ''}Next study, ${next.word}`}>
         {action}
         <Icon name="next" />
       </Link>
@@ -104,15 +163,9 @@ export function Scenes({ current, still }: { current: Study; still: boolean }) {
           <nav aria-label="Choose a scene">
             {STUDIES.map((study, index) => (
               <Link key={study.path} href={study.path} scroll={false} aria-current={current === study ? 'page' : undefined}
+                aria-label={`${twoDigits(index + 1)} ${study.word}${still ? '' : ', ' + study.gesture}`}
                 onClick={() => panel.current?.close()}>
-                <span className="plate">
-                  <Thumbnail study={study} />
-                  <span><Icon name={current === study ? 'check' : 'diagonal'} size={17} /></span>
-                </span>
-                <span className="details">
-                  <span className="scene-name"><small>{twoDigits(index + 1)}</small>{study.word}</span>
-                  {!still && <span>{study.gesture}</span>}
-                </span>
+                <span className="plate"><Thumbnail study={study} /></span>
               </Link>
             ))}
           </nav>

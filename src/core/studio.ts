@@ -26,10 +26,13 @@ export interface StudioSettings {
 }
 
 // The same units are used for the orthographic lens and pointer hit testing.
-export function framing(width: number, height: number, zoom = 1) {
-  const scale = Math.min(width * 0.465, height * 0.355);
-  // Pull the camera back on narrow screens so the title survives the move.
-  const cameraScale = 1 + (zoom - 1) * Math.min(1, width / height);
+export function framing(width: number, height: number, zoom?: number) {
+  // Leave room for the mast on shallow screens. Film shots have no mast.
+  const header = Math.min(height * .19, 52 + height * .048);
+  const clearance = (height * CENTRE_Y - header) / .95;
+  const scale = Math.min(width * .465, height * .355, zoom === undefined ? clearance : Infinity);
+  // Pull the camera back on narrow screens to keep the gesture in frame.
+  const cameraScale = 1 + ((zoom ?? 1) - 1) * Math.min(1, width / height);
   return {
     cameraScale,
     spanX: width / scale,
@@ -127,7 +130,7 @@ export class StudioMotion {
   constructor(public settings: StudioSettings) {
     this.seconds = settings.cue?.from ?? (settings.frozen ? POUR_SECONDS : 0);
     this.study = this.shot?.study ?? settings.study;
-    this.word = this.shot?.study.word ?? settings.word;
+    this.word = settings.cue ? '' : settings.word;
   }
 
   configure(next: StudioSettings) {
@@ -165,7 +168,7 @@ export class StudioMotion {
     if (restart && !next.frozen && !next.cue && (next.study.word === 'Abyss' || next.study.word === 'Aurora')) {
       this.transition = next.study.word === 'Aurora' ? 'rise' : 'dive';
       this.study = neighbour(next.study, -1);
-      this.word = next.word ? this.study.word : '';
+      this.word = '';
       this.ink = 1;
       this.seconds = POUR_SECONDS;
       this.crossing = this.transition === 'rise' ? -RISE_LEAD : -DIVE_LEAD;
@@ -173,7 +176,7 @@ export class StudioMotion {
     }
     if ((next.frozen && !this.transition) || seeking || restart) {
       this.study = this.shot?.study ?? next.study;
-      this.word = this.shot?.study.word ?? next.word;
+      this.word = next.cue ? '' : next.word;
       this.crossing = CUT_SECONDS;
       this.ink = 1;
     }
@@ -223,7 +226,6 @@ export class StudioMotion {
     if (this.settings.cue) {
       this.seconds = Math.min(DURATION, this.seconds + dt);
       this.study = filmAt(this.seconds).study;
-      this.word = this.study.word;
       return;
     }
     this.seconds += dt;

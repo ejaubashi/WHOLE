@@ -4,7 +4,7 @@ import type { CameraBasis } from '@/core/camera';
 
 export const DOMAIN_HALF = 1;
 
-export function createView() {
+export function createView(cutout = false) {
   const camPos = uniform(new THREE.Vector3(0, 0, 4));
   const camFwd = uniform(new THREE.Vector3(0, 0, -1));
   const camRight = uniform(new THREE.Vector3(1, 0, 0));
@@ -33,7 +33,7 @@ export function createView() {
     aspect.value = viewAspect;
   };
 
-  return { camPos, camFwd, camRight, camUp, time, aspect, pointerOrigin, pointerDir, pointerStrength, ndc, rayDir, setCamera };
+  return { cutout, camPos, camFwd, camRight, camUp, time, aspect, pointerOrigin, pointerDir, pointerStrength, ndc, rayDir, setCamera };
 }
 
 export type View = ReturnType<typeof createView>;

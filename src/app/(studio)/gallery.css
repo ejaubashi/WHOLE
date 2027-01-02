@@ -1,51 +1,105 @@
-/* A fixed center holds the thumbnails still when the next arrow becomes Dive or Rise. */
+/* Each link keeps its footprint while the glass above it travels. */
 .pager {
-  --frame-width: clamp(42px, 4.5vw, 72px);
+  --slot: clamp(46px, 5vw, 82px);
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: clamp(12px, 1.45vw, 25px);
-  width: calc(8 * var(--frame-width) + clamp(192px, 16vw, 252px));
+  width: calc(8 * var(--slot) + clamp(192px, 16vw, 252px));
 }
-.pager .round { background: var(--toolbar); }
+.pager .round { border-color: transparent; }
 .previous { justify-self: end; }
 .strip {
   display: flex;
-  align-items: center;
-  justify-content: center;
+  position: relative;
   min-width: 0;
+  isolation: isolate;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
+.strip, .strip a { touch-action: pan-y pinch-zoom; }
 .strip a {
   position: relative;
-  width: var(--frame-width);
-  height: 54px;
-  padding-inline: clamp(4px, 0.4vw, 6px);
-  border-radius: 6px;
+  width: var(--slot);
+  height: clamp(50px, 4.65vw, 74px);
+  border-radius: 50%;
 }
-.frame {
+.strip a::before, .scenes a::before {
+  content: "";
+  position: absolute;
+  width: 63%;
+  height: 11%;
+  bottom: -1%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, currentColor, transparent 70%);
+  opacity: .19;
+  filter: blur(1px);
+  transition: opacity 310ms, scale 310ms;
+}
+/* A thin caustic moves with the selected piece along the same plane. */
+.strip::after, .scenes [aria-current=page]::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  bottom: 1%;
+  width: 7.7%;
+  height: 9%;
+  border-radius: 50%;
+  box-sizing: border-box;
+  border: 1px solid currentColor;
+  border-top-color: transparent;
+  box-shadow: 0 1px 1px -1px #0ae, 0 3px 4px -2px #924dffd4;
+  left: calc(6.25% + var(--selected) * 12.5%);
+  transform: translateX(-50%);
+  transition: left 530ms cubic-bezier(.19,.85,.21,1);
+}
+.miniature, .plate {
   display: block;
-  width: 100%;
-  aspect-ratio: 1.24;
-  border-radius: 6px;
-  background: #b6c1cc;
-  box-shadow: 0 2px 6px #0002;
-  transition: transform 230ms var(--ease);
+  width: 76%;
+  aspect-ratio: 1;
+  max-width: 62px;
+  position: relative;
+  pointer-events: none;
+  transform: translateY(-4%);
+  transition: transform 390ms var(--ease);
 }
-.frame img {
+.miniature img, .plate img {
   display: block;
   width: 100%;
   height: 100%;
+  object-fit: contain;
+}
+.strip [aria-current=page] .miniature { transform: translateY(-19%) scale(1.18); }
+.strip [data-preview] { z-index: 1; }
+.strip [data-preview]::before { opacity: .11; scale: 1.5; }
+.strip a:has(+ [data-preview]) .miniature { transform: translate(-15%, -24%) scale(1.16); }
+.strip [data-preview] + a .miniature { transform: translate(15%, -24%) scale(1.16); }
+.strip [data-preview] .miniature {
+  transform: translateY(-95%) scale(1.92);
+  transition: transform 330ms cubic-bezier(.22,.82,.22,1.08);
+}
+/* Keep the lifted piece clickable if the cursor follows it upward. */
+@media (hover: hover) and (min-width: 1041px) {
+  .strip [data-preview]:hover::after { content: ""; position: absolute; inset: -120% 0 0; }
+}
+.miniature .poses {
+  position: absolute;
+  inset: 0;
   object-fit: cover;
-  border-radius: inherit;
-  filter: brightness(0.94);
-  transition: filter 220ms;
+  object-position: 0% 50%;
+  visibility: hidden;
 }
-.strip [aria-current=page] .frame {
-  outline: 2px solid currentColor;
-  outline-offset: 3px;
-  transform: scale(1.02);
+/* The strip contains 24 adjacent square renders. Step one frame at a time
+   between the two outer poses, then play the transformation in reverse. */
+@media (prefers-reduced-motion: no-preference) {
+  .miniature:has([data-ready=true]) > img:first-child { visibility: hidden; }
+  .miniature .poses[data-ready=true] {
+    visibility: visible;
+    animation: unfold 1150ms steps(23) alternate infinite;
+  }
+  @keyframes unfold { to { object-position: 100% 50%; } }
 }
-.strip [aria-current=page] img, .strip a:is(:hover, :focus-visible) img { filter: none; }
 .studio .crossing-button {
   justify-self: start;
   background: #e6faff;
@@ -60,36 +114,16 @@
 .studio .crossing-button:focus-visible { outline-color: white; }
 .preview {
   position: absolute;
-  bottom: calc(100% + 15px);
+  bottom: calc(100% + 10px);
   left: 50%;
-  width: 182px;
+  width: 96px;
   transform: translateX(-50%);
-  color: var(--ink);
-  background: var(--paper);
-  padding: 5px;
-  border-radius: 12px;
-  box-shadow: 0 8px 30px #030c2240;
   pointer-events: none;
-  z-index: 1;
+  text-align: center;
+  filter: drop-shadow(0 3px 6px #0006);
 }
-.preview img { display: block; width: 100%; height: auto; border-radius: 8px; }
-.preview > span {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  padding: 8px 6px 5px;
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-}
-.preview small { font-size: 12px; color: #545d6a; font-weight: 580; }
-.strip .preview {
-  opacity: 0;
-  visibility: hidden;
-  translate: 0 5px;
-  transition: opacity 160ms, translate 220ms var(--ease), visibility 160ms;
-}
-.strip a:focus-visible .preview { visibility: visible; opacity: 1; translate: 0; }
+.preview img { display: block; width: 100%; height: auto; margin-bottom: 5px; }
+.preview small { font-size: 13px; font-weight: 660; text-shadow: 0 1px 4px #000; }
 
 /* Scene index and artwork information */
 .studio dialog {
@@ -107,44 +141,30 @@
 }
 .studio dialog::backdrop { background: #030d2073; backdrop-filter: blur(18px); }
 .studio h2 { font: 500 64px/1.05 var(--serif); letter-spacing: -0.055em; margin: 0; }
-.studio .scenes { width: min(1220px, 92vw, max(930px, 152dvh)); }
+.studio .scenes { width: min(1050px, 92vw, max(700px, 148dvh)); }
 .scenes article { padding: 0 var(--pad) var(--pad); }
 .scenes .panel-row {
   position: sticky;
   top: 0;
   z-index: 1;
   background: var(--paper);
-  padding-block: clamp(18px, 3.5dvh, 36px);
+  padding-block: clamp(14px, 2.8dvh, 30px);
 }
-.scenes h2 { font-size: clamp(42px, 4vw, 58px); }
-.scenes nav { padding-top: 6px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(20px, 3.4dvh, 38px) clamp(13px, 1.4vw, 22px); }
-.scenes a { flex-direction: column; align-items: stretch; justify-content: start; gap: 12px; border-radius: 9px; }
-.plate { display: block; position: relative; overflow: hidden; border-radius: 9px; }
-.plate img { display: block; width: 100%; height: auto; transition: transform 480ms var(--ease); }
-.plate > span {
-  position: absolute;
-  right: 10px;
-  top: 10px;
+.scenes h2 { font: 670 22px/1.2 "Manrope Variable", sans-serif; letter-spacing: -.05em; }
+.scenes nav {
   display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  color: var(--ink);
-  background: white;
-  border-radius: 50%;
-  opacity: 0;
-  transform: translateY(3px);
-  transition: opacity 200ms, transform 200ms;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  row-gap: clamp(16px, 3.2dvh, 40px);
 }
-.scenes [aria-current=page] .plate { outline: 2px solid var(--ink); outline-offset: 3px; }
-.scenes :is([aria-current=page], a:focus-visible) .plate > span { opacity: 1; transform: none; }
-.details { display: grid; gap: 5px; font-size: 13px; font-weight: 520; color: #535b68; }
-.scene-name { display: flex; align-items: baseline; gap: 10px; font-size: 20px; font-weight: 670; color: var(--ink); letter-spacing: -0.04em; }
-.scene-name small { font-size: 11px; color: #535b68; letter-spacing: 0.07em; font-weight: 620; font-variant-numeric: tabular-nums; }
+.scenes a { position: relative; border-radius: 50%; padding-block: 4% 12%; }
+.scenes a::before { width: 57%; height: 8%; bottom: 3%; opacity: .18; filter: blur(3px); }
+.scenes [aria-current=page]::after { left: 50%; bottom: 5%; width: 23%; height: 4%; }
+.plate { max-width: 200px; width: 75%; }
+.scenes a:focus-visible .plate { transform: translateY(-8%) scale(1.12); }
 .about { width: 785px; }
 .about article { display: grid; grid-template-columns: 36% 1fr; }
 .about-art { position: relative; }
-.about-art img { object-fit: cover; object-position: 50% 41.5%; }
+.about-art img { object-fit: cover; object-position: 50% 45%; }
 .about-copy { padding: var(--pad); }
 .about h2 { margin: 25px 0 16px; }
 .about p { font-size: 18px; font-weight: 520; letter-spacing: -0.03em; line-height: 1.5; margin: 0; }
@@ -154,18 +174,20 @@
 .about li svg { margin-top: 1px; color: var(--ink); }
 
 @media (hover: hover) {
-  .strip a:hover .frame { transform: translateY(-3px); }
-  .strip a:hover .preview { visibility: visible; opacity: 1; translate: 0; transition-delay: 180ms; }
-  .scenes a:hover .plate > span { opacity: 1; transform: none; }
-  .scenes a:hover .plate img { transform: scale(1.065); }
+  .scenes a:hover .plate { transform: translateY(-8%) scale(1.12); }
+  .scenes a:hover::before { scale: .8; opacity: .11; }
   .studio .crossing-button:hover { background: white; }
 }
 @media (min-width: 1041px) and (max-width: 1199px) {
-  .pager { --frame-width: 4.3vw; width: calc(8 * var(--frame-width) + 188px); gap: 12px; }
+  .pager { --slot: 4.3vw; width: calc(8 * var(--slot) + 188px); gap: 12px; }
 }
 @media (max-width: 1040px) {
-  .pager { --frame-width: clamp(44px, 7vw, 68px); width: min(100%, 8 * var(--frame-width) + 205px); }
+  .pager { --slot: clamp(44px, 7vw, 68px); width: min(100%, 8 * var(--slot) + 205px); }
+  .strip [data-preview] .miniature { transform: translateY(-40%) scale(1.65); }
+  .controls :is(.caption, .dock) { transition: opacity 160ms; }
+  .controls:has(.strip[data-scrub]) :is(.caption, .dock) { opacity: 0; pointer-events: none; }
 }
+.strip[data-scrub] [data-preview] .miniature { transform: translateY(-90px) scale(2.2); }
 @media (max-width: 800px) {
   .studio .scenes { width: min(570px, 94vw); }
   .scenes nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -174,10 +196,8 @@
 @media (max-width: 680px) {
   .pager { width: 100%; grid-template-columns: auto minmax(0, 1fr) auto; gap: 5px; }
   .pager .round { width: 44px; height: 44px; }
-  .strip a { flex: 1; width: auto; min-width: 0; padding-inline: 4px; height: 48px; }
-  .strip .preview { display: none; }
-  .frame { aspect-ratio: 1; border-radius: 5px; }
-  .strip [aria-current=page] .frame { outline-offset: 2px; }
+  .strip a { flex: 1; width: auto; min-width: 0; height: clamp(44px, 9.5vw, 54px); }
+  .miniature { width: 84%; max-width: 51px; }
   .studio .crossing-button { gap: 4px; font-size: 14px; padding: 0 10px; }
   .crossing-button svg { width: 16px; }
   .about { max-width: 460px; }
@@ -186,29 +206,18 @@
 }
 @media (max-width: 580px) {
   .studio dialog { --pad: 20px; border-radius: 16px; }
-  .scenes h2 { font-size: 38px; }
-  .scenes .panel-row { padding-block: 16px; }
-  .scenes nav { gap: 18px 14px; }
-  .scenes a { gap: 8px; }
-  .plate { border-radius: 6px; }
-  .plate > span { width: 21px; height: 21px; top: 5px; right: 5px; }
-  .plate svg { width: 14px; }
-  .scene-name { gap: 7px; font-size: 17px; }
-  .details { font-size: 12px; gap: 2px; }
-  .scene-name small { font-size: 10px; }
+  .scenes .panel-row { padding-block: 10px; }
+  .scenes nav { row-gap: 12px; }
+  .plate { width: min(72%, 13dvh); }
   .about h2 { font-size: 52px; }
   .about p { font-size: 17px; }
-  .pager .round { background: none; border: 0; }
-  .pager [data-tip]::after { display: none; }
-  .pager { width: calc(100% + 18px); gap: 0; }
-  .strip a { padding-inline: 3px; }
-  .strip [aria-current=page] .frame { outline-offset: 1px; }
-  .frame { aspect-ratio: 0.88; }
+  .pager { width: calc(100% + 20px); gap: 0; }
+  .strip[data-scrub] [data-preview] .miniature { transform: translateY(-80px) scale(2.6); }
 }
 @media (max-height: 590px) and (orientation: landscape) {
-  .pager { grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; width: min(100% - 205px, 650px); }
-  .strip a { flex: 1; min-width: 0; padding-inline: 3px; }
-  .frame { max-width: 54px; aspect-ratio: 1.2; }
+  .pager { grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px; width: min(100% - 205px, 650px); }
+  .strip a { flex: 1; min-width: 0; height: 44px; }
+  .miniature { max-width: 41px; }
   .studio .crossing-button { padding-inline: 10px; }
   .scenes nav { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .studio .scenes { width: 94vw; }

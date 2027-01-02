@@ -152,7 +152,7 @@ export function QuarterTurn() {
               <a key={study.path} href={base + study.path}>
                 <Image
                   src={`${base}/scenes/${study.word.toLowerCase()}.webp`}
-                  width={512}
+                  width={320}
                   height={320}
                   unoptimized
                   alt=""

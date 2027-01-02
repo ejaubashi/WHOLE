@@ -20,7 +20,7 @@ const subscribeFullscreen = (callback: () => void) => {
 export function Studio({ children }: { children: ReactNode }) {
   const study = studyAt(usePathname());
   const [words, setWords] = useState<Record<string, string>>({});
-  const [lettering, setLettering] = useState(true);
+  const [lettering, setLettering] = useState(false);
   const [frozen, setFrozen] = useState(false);
   const [angle, setAngle] = useState(SUN_START);
   const [replay, setReplay] = useState(0);
@@ -35,7 +35,7 @@ export function Studio({ children }: { children: ReactNode }) {
     () => 'off');
   const expanded = fullscreen === 'active';
   const about = useRef<HTMLDialogElement>(null);
-  const word = words[study.path] || study.word;
+  const word = words[study.path] ?? '';
   const replayLabel = study.word === 'Aurora' ? 'Replay rise' : study.word === 'Abyss' ? 'Replay dive' : 'Replay pour';
   const film = status === 'live' ? cue : null;
   const settings = useMemo(() => ({
@@ -135,7 +135,7 @@ export function Studio({ children }: { children: ReactNode }) {
         <SceneNavigation current={study} live={status === 'live' && !frozen} />
         {status !== 'poster' && (
           <Tools key={study.path} angle={angle} onAngle={setAngle} word={word}
-            lettering={lettering} onLettering={() => setLettering(!lettering)}
+            lettering={lettering && !!word} onLettering={() => setLettering(!lettering)}
             onWord={(value) => { setWords({ ...words, [study.path]: value }); setLettering(true); }}
             frozen={frozen} onToggle={() => setFrozen(!frozen)} replayLabel={replayLabel}
             onReplay={() => { setReplay(replay + 1); setFrozen(false); }} />
@@ -160,8 +160,8 @@ export function Studio({ children }: { children: ReactNode }) {
             {status === 'poster' ? <p>This browser is showing stills from all {STUDIES.length} scenes.</p> : (
               <ul>
                 <li><Icon name="drag" /><span>{study.gesture}. You can also focus the sculpture and hold an arrow key.</span></li>
-                <li><Icon name="sun" /><span>Freeze a moment, adjust the light or use <b>Aa</b> to change or hide the lettering.</span></li>
-                <li><Icon name="scenes" /><span>Choose a thumbnail or scroll to move between scenes.</span></li>
+                <li><Icon name="sun" /><span>Freeze a moment, adjust the light or use <b>Aa</b> to add your own lettering.</span></li>
+                <li><Icon name="scenes" /><span>Slide across the small sculptures to preview them. Release to open a scene.</span></li>
               </ul>
             )}
             {status === 'live' && (
